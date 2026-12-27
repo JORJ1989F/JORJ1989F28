@@ -109,7 +109,7 @@ outgoingLight += popG * ( diffuseColor.rgb * .75 + .25 ) * popF * popF * popF * 
     const d = D.get(o); if (!d || d.on) { if (d) d.k = k; return; } d.on = true; d.k = k; Pop.actors++;
     const m0 = o.onBeforeRender, m1 = o.onAfterRender, st = { k, line: 0, deep: 0 }, ge = o.geometry; let r = d.r;
     if (!(r < 1e8)) { r = ge && ge.boundingSphere ? ge.boundingSphere.radius : 0; if (ge && !r && ge.attributes && ge.attributes.position && ge.attributes.position.count < 60000) { try { ge.computeBoundingSphere(); r = ge.boundingSphere.radius; } catch (e) { r = 0; } } if (!(r < 1e8)) r = 0; }
-    o.onBeforeRender = function (r, s, c, ge, m, gr) { st.k = d.hold ? 0 : d.k; st.line = m && !m.transparent && !m.wireframe && !m.alphaTest && d.line !== 0 ? L.line : 0; st.deep = r * .1 * size(o.matrixWorld.elements); cur = st.k > 0 && lit(m) ? st : null; return m0 && m0.apply(this, arguments); };
+    o.onBeforeRender = function (rr, s, c, ge, m, gr) { /* rr, not r: r is the size of this object */ st.k = d.hold ? 0 : d.k; st.line = m && !m.transparent && !m.wireframe && !m.alphaTest && d.line !== 0 ? L.line : 0; st.deep = r * .1 * size(o.matrixWorld.elements); cur = st.k > 0 && lit(m) ? st : null; return m0 && m0.apply(this, arguments); };
     o.onAfterRender = function () { cur = null; return m1 && m1.apply(this, arguments); };
   }
   function look(scene, cam) {
