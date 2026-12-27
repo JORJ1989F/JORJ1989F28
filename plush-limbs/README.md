@@ -1,20 +1,40 @@
-# Plush limbs
+# Plush builder
 
-Rigged plush hands, feet, wings, fins, tails and other parts for 326 animals. Every toe, finger, claw and pad has its own joint.
+Rigged plush bodies, hands, feet, wings, fins, tails and other parts for 326 animals. Every toe, finger, claw and pad has its own joint.
 
 | Folder or file | Use |
 | --- | --- |
 | `index.html` | Builder: pick, pose, recolor and save. Open it from a web server or GitHub Pages |
 | `glb/` | Rigged models with Wiggle, Curl and Splay animations |
-| `obj/` | The same models as OBJ in the rest pose, with vertex colors, zipped in 30 groups |
-| `jpg/` | A picture of every part |
+| `obj/` | The same models as OBJ in the rest pose, with vertex colors, zipped in 30 groups, plus 6 zips of bodies |
+| `jpg/` | A picture of every part, and of every whole animal (`_whole`) |
 | `manifest.json` | List of animals, parts and file names, for your own menus |
 | `plush-kit.js` | One script for HTML games that use three.js |
-| `godot/` | Fur shader and `plush_limb.gd` for Godot 4 (tested in 4.5) |
+| `godot/` | Fur shader, `plush_limb.gd` and `plush_animal.gd` for Godot 4 (tested in 4.5) |
 | `textures/` | Tiling 4K fur color and normal maps |
 | `scripts/` | The Python that makes every model. Start with `make.py` |
 
-## HTML games
+## Whole animals in HTML games
+
+```html
+<script src="plush-limbs/plush-kit.js"></script>
+<script>
+  const kit = PlushKit(THREE);
+  fetch('plush-limbs/manifest.json').then(r => r.json()).then(async m => {
+    const cat = await kit.assemble('plush-limbs', m.animals.find(a => a.name === 'House cat'));
+    scene.add(cat.group);
+    cat.play('Wiggle');                                        // every frame: cat.update(seconds)
+    cat.piece('Left front paw').toe('Inner toe', { curl: 40 });
+    cat.body.joint('tail1', { spread: 20 });
+  });
+</script>
+```
+
+- `cat.pieces` lists the body and every limb. `cat.toOBJ()` saves the whole animal as posed.
+- Mix animals: `kit.assemble('plush-limbs', entry, { limbs: { front: 'lion_front', back: 'mallard-duck_back' } })`.
+- `cat.headSocket` is where a head goes. Heads are not made yet.
+
+## Single limbs in HTML games
 
 ```html
 <script src="plush-limbs/plush-kit.js"></script>
@@ -37,11 +57,13 @@ Rigged plush hands, feet, wings, fins, tails and other parts for 326 animals. Ev
 
 ## Godot
 
-Copy `glb/` and `godot/` into your project. Add a Node3D, attach `plush_limb.gd`, and drop a `.glb` on **Model**. Then call `toe("t0", 40, 10)`, `joint("t0b", 35)` or `play("Wiggle")`.
+For a whole animal, add a Node3D, attach `plush_animal.gd` and set **Animal** to a name such as `house-cat`.
+
+For one limb: Copy `glb/` and `godot/` into your project. Add a Node3D, attach `plush_limb.gd`, and drop a `.glb` on **Model**. Then call `toe("t0", 40, 10)`, `joint("t0b", 35)` or `play("Wiggle")`.
 
 ## Joining limbs to a body
 
-+Y is up and toes point to +Z. Each file stores a `socket` point where the limb meets a body: `paw.socket` in `plush-kit.js`.
++Y is up and toes point to +Z. Each limb stores a `socket` point where it meets a body: `paw.socket` in `plush-kit.js`. Each body stores a list of `sockets`, with a position, rotation, scale and the joint to follow for every limb and the head.
 
 ## Every animal
 
