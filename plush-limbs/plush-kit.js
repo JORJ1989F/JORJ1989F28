@@ -114,10 +114,10 @@
         Swap limbs between animals: { limbs: { front: 'lion_front', back: 'duck_back' } } */
     async function assemble(base, entry, opt) {
       opt = opt || {}; const parts = {}; entry.parts.forEach(p => parts[p.slot] = p); const fur = opt.fur === undefined ? 12 : opt.fur, dir = base ? base.replace(/\/?$/, '/') : '';
-      const body = parse(await grab(dir + 'glb/' + parts.body.files[0] + '.glb'), { fur }), group = new THREE.Group(), pieces = [{ name: 'Body', slot: 'body', side: 'center', limb: body }], n = {}; group.name = entry.name; group.add(body.group); group.updateMatrixWorld(true);
-      const jobs = body.info.sockets.filter(s => s.slot !== 'head').map(async s => {
-        const p = parts[s.slot], swap = opt.limbs && opt.limbs[s.slot]; if (!p && !swap) return null; const two = swap ? !/_(tail|part)$/.test(swap) : p.files.length > 1, stem = swap || p.files[0].replace(/_L$/, '');
-        const limb = parse(await grab(dir + 'glb/' + stem + (two ? s.side === 'right' ? '_R' : '_L' : '') + '.glb'), { fur: Math.ceil(fur * .6) }); return { s, p, limb };
+      const body = parse(await grab(dir + (parts.body.base || '') + 'glb/' + parts.body.files[0] + '.glb'), { fur }), group = new THREE.Group(), pieces = [{ name: 'Body', slot: 'body', side: 'center', limb: body }], n = {}; group.name = entry.name; group.add(body.group); group.updateMatrixWorld(true);
+      const jobs = body.info.sockets.map(async s => {
+        const p = parts[s.slot], swap = opt.limbs && opt.limbs[s.slot]; if (!p && !swap) return null; const two = swap ? !/_(tail|part|head)$/.test(swap) : p.files.length > 1, stem = swap || p.files[0].replace(/_L$/, '');
+        const limb = parse(await grab(dir + (p && !swap ? p.base || '' : '') + 'glb/' + stem + (two ? s.side === 'right' ? '_R' : '_L' : '') + '.glb'), { fur: s.slot === 'head' ? fur : Math.ceil(fur * .6) }); return { s, p, limb };
       });
       for (const j of await Promise.all(jobs)) { if (!j) continue;
         const { s, p, limb } = j, q = new THREE.Quaternion().fromArray(s.rotation), at = new THREE.Vector3().fromArray(s.position).sub(limb.socket.clone().multiplyScalar(s.scale).applyQuaternion(q)), bone = body.byName[s.joint], m = new THREE.Matrix4().compose(at, q, new THREE.Vector3(s.scale, s.scale, s.scale));
@@ -127,6 +127,7 @@
       group.updateMatrixWorld(true);
       const all = f => pieces.forEach(p => f(p.limb)), head = body.info.sockets.find(s => s.slot === 'head');
       return { group, body, pieces, headSocket: head, piece: name => (pieces.find(p => p.name === name) || {}).limb, play(c, o) { all(l => l.play(c, o)); return this; }, stop() { all(l => l.stop()); }, update(dt) { all(l => l.update(dt)); }, setPose(o) { all(l => l.setPose(o)); return this; },
+        blink(t) { const h = this.piece('Face'); if (!h) return; for (const n of ['lid0', 'lid1']) if (h.byName[n]) h.joint(n, { curl: t * 62 }); },
         toOBJ() { let b = 1; const o = []; all(l => { o.push(l.toOBJ(group, b)); b = l.nextVertex; }); return o.join('\n'); }, dispose() { group.removeFromParent && group.removeFromParent(); all(l => l.dispose()); } };
     }
     return { assemble, parse: (buf, opt) => parse(buf, opt || {}), load: (url, opt) => fetch(url).then(r => { if (!r.ok) throw new Error(url + ': ' + r.status); return r.arrayBuffer(); }).then(b => parse(b, opt || {})) };
