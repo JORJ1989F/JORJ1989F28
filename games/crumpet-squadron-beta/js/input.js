@@ -32,7 +32,7 @@ export function poll() { // returns null, or { x, y, m, on(a), hit(a), any }
   const any = Object.entries(r).some(([k, q]) => k[0] === 'b' && q > .5); if ((any && !P.any) || m > .5) dev('pad'); now.any = any; now.stick = m > .5;
   return { x, y, m: live ? m : 0, on: a => live && now[a], hit: a => live && now[a] && !P[a], any: live && any && !P.any, menuDir: now.up || y > .6 && m > .5 ? 'up' : now.dn || y < -.6 && m > .5 ? 'down' : now.lf || x < -.6 && m > .5 ? 'left' : now.rt || x > .6 && m > .5 ? 'right' : '', live };
 }
-export function rumble(k, ms) { if (H.dev !== 'pad' || !O.rumble) return; const g = H.pad, a = g && (g.vibrationActuator || (g.hapticActuators && g.hapticActuators[0])); if (!a) return; try { if (a.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, k * O.rumble), weakMagnitude: Math.min(1, k * .6 * O.rumble) }); else a.pulse(k * O.rumble, ms); } catch (e) { } }
+export function rumble(k, ms) {window.Rumble&&Rumble.phone(k,ms); if (H.dev !== 'pad' || !O.rumble) return; const g = H.pad, a = g && (g.vibrationActuator || (g.hapticActuators && g.hapticActuators[0])); if (!a) return; try { if (a.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, k * O.rumble), weakMagnitude: Math.min(1, k * .6 * O.rumble) }); else a.pulse(k * O.rumble, ms); } catch (e) { } }
 /* one frame of flying. The numbers handed to the rules are the same ones version 1.0 used */
 export function flyInput(g, project, P) {
   const inv = O.invert ? -1 : 1, I = { pitch: 0, dir: 0, fire: held('fire') || !!(ptr.l && O.steer === 'mouse') || !!tc.fire, bomb: !!tap.bomb || held('bomb'), slow: held('slow'), aim: null, skip: !!tap.skip };
