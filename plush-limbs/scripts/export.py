@@ -83,6 +83,16 @@ def obj(path, M, name, side=1):
         k = m['name'].replace(' ', '_'); L += [f'g {k}', f'usemtl {k}']; f = (m['f'] if side > 0 else m['f'][:, ::-1])+b; L += ['f %d/%d/%d %d/%d/%d %d/%d/%d' % (x, x, x, y, y, y, z, z, z) for x, y, z in f.tolist()]; b += len(m['v']); a = c.mean(0); ML += [f'newmtl {k}', 'Kd %.3f %.3f %.3f' % tuple(a), 'Ks 0.02 0.02 0.02', 'Ns 8', 'd 1', '']
     open(path, 'w').write('\n'.join(L)+'\n'); open(path[:-4]+'.mtl', 'w').write('\n'.join(ML))
 
+def Rot(yaw, pitch, roll):
+    y, p, r = np.radians([yaw, pitch, roll]); return rot(np.array([0, 1., 0]), y)@rot(np.array([1., 0, 0]), p)@rot(np.array([0, 0, 1.]), r)
+def mquat(R):
+    w = np.sqrt(max(0, 1+R[0, 0]+R[1, 1]+R[2, 2]))/2; x, y, z = [np.sqrt(max(0, 1+2*R[i, i]-np.trace(R)))/2 for i in range(3)]; return [float(np.copysign(x, R[2, 1]-R[1, 2])), float(np.copysign(y, R[0, 2]-R[2, 0])), float(np.copysign(z, R[1, 0]-R[0, 1])), float(w)]
+def sockets_of(F):
+    """sockets in game space, each tied to its nearest joint"""
+    out = []
+    for s in F.sockets:
+        p = A(*s['pos']); d = [float(b['sdf'](p[None])[0]) if b['kind'] == 'joint' else 9 for b in F.bones]; out.append(dict(slot=s['slot'], side=s['side'], position=np.round(toG(p).astype(float), 4).tolist(), rotation=np.round(mquat(Rot(s['yaw'], s['pitch'], s['roll'])), 5).tolist(), scale=round(float(s['scale']), 4), joint=F.bones[int(np.argmin(d))]['id']))
+    return out
 # ---------- fast furry preview (software renderer in fast.c)
 def shot(F, M, path, W=1200, H=900, bg='#cfe3ee', pose={}, ss_=2, side=1, hair=.55, q=90, view=None):
     import cv2; w, h = W*ss_, H*ss_; rng = np.random.default_rng(1); PM = pose_mats(F, pose); sole = F.pose == 'sole'
@@ -110,3 +120,31 @@ def shot(F, M, path, W=1200, H=900, bg='#cfe3ee', pose={}, ss_=2, side=1, hair=.
         if fb is None: continue
         pts, rad, col = fb; oi, ww = F.weights(part, pts[:, 0]); P = toG(pts); P = W3(skin(P, oi, ww, PM) if pose else P); n = P[:, 1]-P[:, 0]; n /= np.linalg.norm(n, axis=1, keepdims=True)+1e-9; c = (col*light(n)[:, None]).astype(np.float32); p = proj(P).astype(np.float32); pw = (rad.max(1)*(1.35 if hair < 1 else 1)*f*w/2/dist*2).astype(np.float32); LIB.hairs(pt(np.ascontiguousarray(p)), pt(c), pt(pw), len(p), p.shape[1], pt(img), pt(zb), w, h, ctypes.c_float(.70 if part.pile > .02 else .92), ctypes.c_float(1.22 if part.pile > .02 else 1.05))
     o = cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA); o = srgb(np.clip(o, 0, 1)); cv2.imwrite(path, (o[..., ::-1]*255+.5).astype(np.uint8), [1, q])
+
+def whole(B_, MB, limbs, path, W=1280, H=960, bg='#cfe3ee', hair=.35, view=(-32, 14), q=88, ss_=2):
+    """body plus every limb; limbs = {slot: (F, M)}"""
+    import cv2; w, h = W*ss_, H*ss_; rng = np.random.default_rng(1); jobs = [(B_, MB, np.eye(3), np.zeros(3), 1., 1)]
+    for s in B_.sockets:
+        if s['slot'] not in limbs: continue
+        F, M = limbs[s['slot']]; sd = -1 if s['side'] == 'right' else 1; R = Rot(s['yaw'], s['pitch'], s['roll']); so = toG(F.bones[0]['head']).astype(float)*[sd, 1, 1]; jobs.append((F, M, R, toG(A(*s['pos']))-R@so*s['scale'], s['scale'], sd))
+    X = lambda P, j: ((P*[j[5], 1, 1])@j[2].T*j[4]+j[3]).astype(np.float32); Nn = lambda P, j: ((P*[j[5], 1, 1])@j[2].T).astype(np.float32)
+    V = np.concatenate([X(m['v'][::3], j) for j in jobs for m in j[1]]); ctr = (V.min(0)+V.max(0))/2; a, e = np.radians(view); d = np.array([np.sin(a)*np.cos(e), np.sin(e), np.cos(a)*np.cos(e)]); r = np.cross([0, 1., 0], d); r /= np.linalg.norm(r); up = np.cross(d, r); f = 3.2; dist = 9.; cx = cy = 0.; Q_ = V-ctr
+    for _ in range(6):
+        z = dist-Q_@d; px, py = (Q_@r-cx)/z, (Q_@up-cy)/z; cx += (px.max()+px.min())/2*dist; cy += (py.max()+py.min())/2*dist; z = dist-Q_@d; px, py = (Q_@r-cx)/z, (Q_@up-cy)/z; dist *= max((py.max()-py.min())/(.80/f*2*h/w), (px.max()-px.min())/(.86/f*2))
+    def proj(P): q_ = P-ctr; z = dist-q_@d; return np.stack([w/2+(q_@r-cx)/z*f*w/2, h/2-(q_@up-cy)/z*f*w/2, z], -1).astype(np.float32)
+    img = np.zeros((h, w, 3), np.float32); zb = np.full((h, w), 1e9, np.float32); pt = lambda x: x.ctypes.data_as(ctypes.c_void_p); key = np.array([-.55, .72, .62]); key /= np.linalg.norm(key); rim = np.array([.7, .45, -.65]); rim /= np.linalg.norm(rim)
+    light = lambda N: np.clip(.40+.62*np.clip(N@key*.75+.25, 0, 1)+.12*N[:, 1]+.30*np.clip(N@rim, 0, 1)**2, .1, 1.5)
+    sh = np.zeros((h//8, w//8), np.uint8); y0 = V[:, 1].min()
+    for j in jobs:
+        for m in j[1]:
+            g = X(m['v'], j).astype(np.float64); k = g[:, 1:2]-y0; g[:, [0, 2]] -= k*key[[0, 2]]/key[1]*.45; g[:, 1] = y0-.02; gp = proj(g)[..., :2]/8*16
+            for t in gp[m['f'][::2]].astype(np.int32): cv2.fillConvexPoly(sh, t, 255, cv2.LINE_8, 4)
+    sh = cv2.GaussianBlur(cv2.dilate(sh, np.ones((5, 5))), (0, 0), w/8*.02).astype(np.float32)/255; img[:] = hexc(bg)*np.linspace(1.12, .86, h)[:, None, None]; img *= (1-.42*cv2.resize(sh, (w, h)))[..., None]
+    for j in jobs:
+        for m in j[1]:
+            n = Nn(m['n'], j); c = (m['c']*light(n)[:, None]*(.62 if m['pile'] > .02 else 1)).astype(np.float32); fi = np.ascontiguousarray((m['f'] if j[5] > 0 else m['f'][:, ::-1]).astype(np.int32)); p = proj(X(m['v'], j)); LIB.tris(pt(p), pt(c), pt(fi), len(fi), pt(img), pt(zb), w, h)
+        for part in j[0].parts:
+            if not hasattr(part, '_fb'): part._fb = fibers(part, [o for o in j[0].parts if o is not part], rng, hair*(.4 if part.pile < .02 else 1)*(1 if j[4] == 1 else .7))
+            if part._fb is None: continue
+            pts, rad, col = part._fb; P = X(toG(pts), j); n = P[:, 1]-P[:, 0]; n /= np.linalg.norm(n, axis=1, keepdims=True)+1e-9; c = (col*light(n)[:, None]).astype(np.float32); p = np.ascontiguousarray(proj(P)); pw = np.maximum(rad.max(1)*1.8*j[4]*f*w/2/dist*2, 2.).astype(np.float32); LIB.hairs(pt(p), pt(c), pt(pw), len(p), p.shape[1], pt(img), pt(zb), w, h, ctypes.c_float(.70 if part.pile > .02 else .92), ctypes.c_float(1.22 if part.pile > .02 else 1.05))
+    o = srgb(np.clip(cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA), 0, 1)); cv2.imwrite(path, (o[..., ::-1]*255+.5).astype(np.uint8), [1, q])
