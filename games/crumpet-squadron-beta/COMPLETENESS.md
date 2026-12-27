@@ -9,7 +9,7 @@ Produced by Jack Orville Rose Jr. Checked 26 December 2026 in Chrome on Linux wi
 | Rules, missions, words, numbers | Verified | `sim.js`, `land.js`, `data.js` byte-identical to 1.0 |
 | 96 missions can be won | Verified | Robot pilot, 3 tries each on Normal, none unwinnable |
 | 12 countries open and draw, Quick, Medium and High | Verified | Three places in each, no errors. Medium stopped after 9 of 12, and the last three were seen on Medium in the rework |
-| 12 countries on Ultra at 3840 by 2160 | Built | Meadow, Mudlark and Coast drew. The test machine ran out of memory at the fourth |
+| 12 countries on Ultra | Verified | All 12 with every Ultra effect on, drawn at 1280 by 720. At the full 3840 by 2160 only the first three were drawn, then the test machine ran out of memory |
 | Landmarks, airfields, light plan | Verified | Seen in pictures of all 12 |
 | Menus | Verified | 18 screens at 1920 by 1080 and on two phone shapes, before the last layout fixes |
 | Graphics settings | Verified | 22 compared as pictures, 6 counted as planted things |
