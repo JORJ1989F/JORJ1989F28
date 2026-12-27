@@ -1,6 +1,6 @@
 # Plush builder
 
-Rigged plush bodies, hands, feet, wings, fins, tails and other parts for 326 animals. Every toe, finger, claw and pad has its own joint.
+Rigged plush bodies, faces, hands, feet, wings, fins, tails and other parts for 326 animals, with 1,184 animations. Every toe, finger, claw and pad has its own joint.
 
 | Folder or file | Use |
 | --- | --- |
@@ -8,11 +8,51 @@ Rigged plush bodies, hands, feet, wings, fins, tails and other parts for 326 ani
 | `glb/` | Rigged models with Wiggle, Curl and Splay animations |
 | `obj/` | The same models as OBJ in the rest pose, with vertex colors, zipped in 30 groups, plus 6 zips of bodies |
 | `jpg/` | A picture of every part, and of every whole animal (`_whole`) |
+| `animations.json` | The 1,184 animations |
 | `manifest.json` | List of animals, parts and file names, for your own menus |
 | `plush-kit.js` | One script for HTML games that use three.js |
 | `godot/` | Fur shader, `plush_limb.gd` and `plush_animal.gd` for Godot 4 (tested in 4.5) |
 | `textures/` | Tiling 4K fur color and normal maps |
 | `scripts/` | The Python that makes every model. Start with `make.py` |
+
+## 1,184 animations
+
+148 moves, each in 8 moods (normal, happy, sad, angry, scared, sleepy, silly, excited). They work on every animal: a walk uses two, four, six or eight legs, and a wave uses whatever the animal has for an arm.
+
+In an HTML game:
+
+```js
+const animations = await (await fetch('plush-limbs/animations.json')).json();
+const cat = await kit.assemble('plush-limbs', entry, { animations });
+cat.animate('Walk');
+cat.animate('Jump, silly', { speed: 1.2, onEnd: () => cat.animate('Breathe') });
+cat.animate(null);          // stop
+cat.animations;             // every name
+// every frame: cat.update(seconds)
+```
+
+In Godot:
+
+```gdscript
+$Plush.animate("Walk, happy")
+$Plush.animation_finished.connect(func(_name): $Plush.animate("Breathe"))
+$Plush.animation_names()    # every name
+```
+
+Walks and runs play on the spot, so your game moves the animal. To add a move, edit `scripts/anims.py` and run it.
+
+| Kind | Moves |
+| --- | --- |
+| Getting around | Walk, Trot, Run, Gallop, Sneak, Stroll, March, Strut, Hop, Skip, Bound, Crawl, Waddle, Limp, Slide, Skid to a stop, Turn left, Turn right, Back up, Side-step left, Side-step right, Climb, Swim, Fly, Glide |
+| Waiting | Breathe, Look around, Sniff the air, Shift weight, Swish tail, Twitch ears, Scratch, Stretch, Yawn, Sway, Groom, Fidget, Tap a foot, Doze off |
+| Feelings | Laugh, Giggle, Cry, Gasp, Cheer, Sulk, Blush, Sigh, Shiver, Fall in love, Tantrum, Proud pose, Shrug, Think, Confused |
+| Talking | Talk, Shout, Whisper, Nod yes, Shake no, Wave left, Wave right, Point, Beckon, Clap, High five, Bow, Salute, Blow a kiss, Peekaboo |
+| Faces | Blink, Wink left, Wink right, Roll eyes, Side-eye, Stare, Big smile, Frown, Raise eyebrows, Wiggle eyebrows, Stick out tongue, Chew, Snarl, Squint |
+| Moves | Jump, Double jump, Big leap, Land, Dodge left, Dodge right, Roll, Barrel roll, Front flip, Backflip, Spin, Duck, Dig, Push, Pull, Pick up, Throw, Catch, Balance |
+| Fighting | Fight stance, Left swipe, Right swipe, Double swipe, Kick, Headbutt, Bite, Tail whip, Body slam, Block, Charge, Roar, Power up, Hit from the front, Hit from behind, Stagger, Knocked out, Get up, Victory, Defeat |
+| Everyday | Eat, Drink, Sleep, Wake up, Sit down, Stand up, Lie down, Sneeze, Cough, Hiccup, Shake off |
+| Dancing | Bounce, Twist, Headbang, Wiggle, Moonwalk, Robot, Disco, Ballet spin, Conga, Stomp |
+| Game events | Appear, Disappear, Collect an item, Level up, Press a button |
 
 ## Whole animals in HTML games
 
@@ -32,7 +72,8 @@ Rigged plush bodies, hands, feet, wings, fins, tails and other parts for 326 ani
 
 - `cat.pieces` lists the body and every limb. `cat.toOBJ()` saves the whole animal as posed.
 - Mix animals: `kit.assemble('plush-limbs', entry, { limbs: { front: 'lion_front', back: 'mallard-duck_back' } })`.
-- `cat.headSocket` is where a head goes. Heads are not made yet.
+- Faces move too: `cat.piece('Face').joint('jaw', { curl: 20 })`. `cat.blink(0.5)` half closes the eyes. Four animals have no face: jellyfish, sea sponge, sea cucumber and Tully monster.
+- Faces and the newer bodies are in the `plush-parts` folder of the JORJ1989F27 repo. If you copy the kit into a game, copy that folder too and keep the same layout: `JORJ1989F28/plush-limbs` beside `JORJ1989F27/plush-parts`.
 
 ## Single limbs in HTML games
 
@@ -57,7 +98,7 @@ Rigged plush bodies, hands, feet, wings, fins, tails and other parts for 326 ani
 
 ## Godot
 
-For a whole animal, add a Node3D, attach `plush_animal.gd` and set **Animal** to a name such as `house-cat`.
+For a whole animal, add a Node3D, attach `plush_animal.gd` and set **Animal** to a name such as `house-cat`. Copy the `glb` files from both `plush-limbs/glb` and `JORJ1989F27/plush-parts/glb` into one `glb` folder, and put `animations.json` in `res://plush-limbs/`.
 
 For one limb: Copy `glb/` and `godot/` into your project. Add a Node3D, attach `plush_limb.gd`, and drop a `.glb` on **Model**. Then call `toe("t0", 40, 10)`, `joint("t0b", 35)` or `play("Wiggle")`.
 

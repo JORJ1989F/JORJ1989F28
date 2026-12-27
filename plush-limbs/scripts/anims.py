@@ -1,4 +1,4 @@
-"""125 moves x 8 moods = 1,000 animations, as data any plush can play. Run to write animations.json.
+"""148 moves x 8 moods = 1,184 animations, as data any plush can play. Run to write animations.json.
 A channel is [target, axis, kind, values]:
   targets  root, hips, belly, chest, neck, head, jaw, lids, lidL, lidR, eyes, brows, ears, earL, earR, tail, tailfin, spine, wings, arms, armL, armR, legs, handL, handR, toes, toesL
   axis     c curl, s spread, t twist (degrees); root also x y z (share of body height) and p r w (pitch, roll, yaw)
@@ -178,4 +178,4 @@ if __name__ == '__main__':
     for x in M.values():
         for c in x['ch']:
             if c[2] == 'k': assert all(a[0] <= b[0] for a, b in zip(c[3], c[3][1:])), (x, c)
-    json.dump(dict(about='125 moves x 8 moods = 1000 animations. See plush-kit.js (HTML) and plush_animal.gd (Godot).', moves=M, moods=MOODS), open(sys.argv[1] if len(sys.argv) > 1 else 'animations.json', 'w'), separators=(',', ':'))
+    json.dump(dict(about='148 moves x 8 moods = 1000 animations. See plush-kit.js (HTML) and plush_animal.gd (Godot).', moves=M, moods=MOODS), open(sys.argv[1] if len(sys.argv) > 1 else 'animations.json', 'w'), separators=(',', ':'))

@@ -63,8 +63,42 @@ func pile_of(material: Material) -> float:
 	return 0.05 if material and material.resource_name in ["Fur", "Feathers", "Leg fluff", "Foot"] else 0.0
 
 
+## Your own pose for each joint is kept; animations are added on top of it.
+var _pose := {}
+var _extra := {}
+
+
 ## Bend one joint, in degrees.
 func joint(bone_name: String, curl := 0.0, spread := 0.0, twist := 0.0) -> void:
+	_pose[bone_name] = Vector3(curl, spread, twist)
+	_apply(bone_name)
+
+
+func offset_joint(bone_name: String, curl: float, spread: float, twist: float, rise: float) -> void:
+	_extra[bone_name] = [Vector3(curl, spread, twist), rise]
+	_apply(bone_name)
+
+
+func joint_names() -> Array[String]:
+	var out: Array[String] = []
+	for bone in skeleton.get_bone_count():
+		out.append(skeleton.get_bone_name(bone))
+	return out
+
+
+## Which way a joint points when nothing is bent.
+func joint_direction(bone_name: String) -> Vector3:
+	var bone := skeleton.find_bone(bone_name)
+	var kids := skeleton.get_bone_children(bone)
+	return skeleton.get_bone_rest(kids[0]).origin.normalized() if kids.size() > 0 else Vector3.BACK
+
+
+func _apply(bone_name: String) -> void:
+	var extra: Array = _extra.get(bone_name, [Vector3.ZERO, 0.0])
+	var angles: Vector3 = _pose.get(bone_name, Vector3.ZERO) + extra[0]
+	var curl := angles.x
+	var spread := angles.y
+	var twist := angles.z
 	var bone := skeleton.find_bone(bone_name)
 	if bone < 0:
 		push_warning("No joint called " + bone_name)
@@ -76,9 +110,15 @@ func joint(bone_name: String, curl := 0.0, spread := 0.0, twist := 0.0) -> void:
 	else:
 		tail = skeleton.get_bone_rest(bone).origin.normalized()
 	var side := Vector3.UP.cross(tail)
+	var axes: Dictionary = info().get("axes", {})
+	if axes.has(bone_name):
+		var x: Array = axes[bone_name]
+		side = Vector3(x[0], x[1], x[2])
+		tail = Vector3(x[3], x[4], x[5])
 	side = Vector3.RIGHT if side.length() < 0.35 else side.normalized()
 	var up := tail.cross(side).normalized()
 	skeleton.set_bone_pose_rotation(bone, Quaternion(up, deg_to_rad(spread)) * Quaternion(side, deg_to_rad(curl)) * Quaternion(tail, deg_to_rad(twist)))
+	skeleton.set_bone_pose_position(bone, skeleton.get_bone_rest(bone).origin + Vector3.UP * float(extra[1]))
 
 
 ## Curl and spread a whole toe or finger: every joint whose name starts with prefix.
