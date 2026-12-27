@@ -1,10 +1,25 @@
-// Crumpet Squadron. Produced by Jack Orville Rose Jr. The barracks ledger, kept in this browser.
-import { TOUR, RIVALS } from './data.js';
-const KEY = 'crumpet-squadron-1';
+// Crumpet Squadron Beta. Produced by Jack Orville Rose Jr. The barracks ledger, kept in this browser under its own name.
+import { TOUR, RIVALS } from './data.js'; import { DEFAULTS, PRESET } from './settings.js';
+export const KEY = 'crumpet-squadron-beta-1', WAS = 'crumpet-squadron-1';
 export const fresh = (name, face, old) => ({ name, face, old: !!old, coins: 120, plane: 'teacake', paint: { barnaby: 'marrow', dot: 'custard', pemberton: 'mint', sparks: 'marmalade' }[face] || 'marrow', own: ['teacake'], upg: {}, stars: {}, best: {}, medals: [], n: {}, score: 0, wins: 0, flights: 0, crashes: 0, lost: false });
-export const D = { pilots: [], cur: -1, fame: [], opt: { music: .6, sound: .85, quality: 'auto', old: false, calm: false, diff: 1, steer: 'keys', hints: true } };
-export function load() { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) { Object.assign(D, j); D.opt = Object.assign({ music: .6, sound: .85, quality: 'auto', old: false, calm: false, diff: 1, steer: 'keys', hints: true }, j.opt); } } catch (e) { } return D; }
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { } }
+export const D = { v: 1, pilots: [], cur: -1, fame: [], opt: { ...DEFAULTS }, keys: null, pads: {}, ask: true, seen: {} };
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } } };
+export let blocked = false;
+const okPilot = p => p && typeof p === 'object' && typeof p.name === 'string' && p.stars && Array.isArray(p.own);
+export function load() {
+  let j = null; try { j = JSON.parse(store.get(KEY) || 'null'); } catch (e) { console.warn('The save could not be read, so it is kept aside.'); store.set(KEY + '-unreadable', store.get(KEY) || ''); }
+  if (j) { Object.assign(D, j); D.opt = { ...DEFAULTS, ...j.opt }; }
+  else { // first start: bring pilots over from version 1.0 and leave that save as it is
+    let o = null; try { o = JSON.parse(store.get(WAS) || 'null'); } catch (e) { } if (o && Array.isArray(o.pilots)) { D.pilots = o.pilots.filter(okPilot).map(p => JSON.parse(JSON.stringify(p))); D.cur = Math.min(o.cur ?? -1, D.pilots.length - 1); D.fame = Array.isArray(o.fame) ? o.fame.slice(0, 10) : []; const q = o.opt || {}; for (const k of ['music', 'sound', 'diff', 'steer', 'hints', 'old']) if (q[k] !== undefined && typeof q[k] === typeof DEFAULTS[k]) D.opt[k] = q[k]; if (q.calm) D.opt.shake = .2; D.moved = D.pilots.length; } }
+  blocked = !store.set(KEY + '-t', '1'); return D;
+}
+export function save() { return store.set(KEY, JSON.stringify(D)); }
+/* a save as a line of text */
+const sum = s => { let h = 7; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h.toString(36); };
+export function toCode() { const s = JSON.stringify({ p: D.pilots, c: D.cur, f: D.fame }), b = btoa(unescape(encodeURIComponent(s))); return `CRUMPET1.${sum(b)}.${b}`; }
+export function fromCode(t) { const m = /^\s*CRUMPET1\.([a-z0-9]+)\.([A-Za-z0-9+/=]+)\s*$/.exec(t.replace(/\s+/g, '')); if (!m || sum(m[2]) !== m[1]) return null; try { const j = JSON.parse(decodeURIComponent(escape(atob(m[2])))); if (!Array.isArray(j.p) || !j.p.every(okPilot)) return null; return j; } catch (e) { return null; } }
+export function useCode(j) { D.pilots = j.p; D.cur = Math.min(j.c ?? 0, j.p.length - 1); D.fame = j.f || []; save(); }
+export const preset = l => Object.assign(D.opt, PRESET[l]);
 export const me = () => D.pilots[D.cur];
 export const key = (r, i) => r + i, stars = p => Object.values(p.stars).reduce((a, s) => a + s.filter(Boolean).length, 0), done = (p, r) => TOUR[r].filter((_, i) => p.stars[key(r, i)]).length;
 export const open = (p, r) => { const i = RIVALS.findIndex(q => q.id === r); return i === 0 || window.GK_ALL || done(p, RIVALS[i - 1].id) >= 5; }, ready = (p, r, i) => open(p, r) && (i === 0 || window.GK_ALL || !!p.stars[key(r, i - 1)] || (i > 1 && !!p.stars[key(r, i - 2)] && i < 7));
