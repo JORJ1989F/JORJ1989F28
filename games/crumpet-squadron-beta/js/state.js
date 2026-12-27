@@ -1,0 +1,4 @@
+// Crumpet Squadron Beta. Produced by Jack Orville Rose Jr. What every part of the game needs to know about, in one place.
+export const G = { mode: 'load', stack: [], S: null, M: null, hub: null, view: null, env: null, paused: false, demo: false, lastSel: { r: 'pip', i: 0 }, hubWant: null, DO: {} };
+export const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; }, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), nf = n => Math.round(n).toLocaleString('en-US'), zz = ms => new Promise(f => setTimeout(f, ms));
+export const TEST = new URLSearchParams(location.search).has('test');

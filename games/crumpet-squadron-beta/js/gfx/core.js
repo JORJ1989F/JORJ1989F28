@@ -27,7 +27,7 @@ export const LITE = { on: false }; let DRESSED = [];
 export function setLite(on) { if (LITE.on === on) return; LITE.on = on; DRESSED = DRESSED.filter(r => { const m = r.deref(); if (m) { coat(m); m.needsUpdate = true; } return m; }); }
 function coat(m) { if (m.isShaderMaterial) { if (LITE.on) m.defines.LITE = 1; else delete m.defines.LITE; } else if (m.isMeshPhysicalMaterial) { m.userData.coat ??= m.clearcoat; m.clearcoat = LITE.on ? 0 : m.userData.coat; } }
 export const V3 = (x, y, z) => new THREE.Vector3(x, y, z), col = c => new THREE.Color(c);
-export const U = { time: { value: 0 }, sunDir: { value: V3(0, 1, 0) }, sunCol: { value: col(0xffffff) }, hazeA: { value: col(0x9fb8d0) }, hazeB: { value: col(0xffe0b0) }, fogD: { value: .0011 }, fogH: { value: .012 }, wind: { value: 1 }, shade: { value: .35 }, wet: { value: 0 }, snowy: { value: 0 }, flash: { value: 0 }, night: { value: 0 }, bounce: { value: col(0) }, refl: { value: null }, reflM: { value: new THREE.Matrix4() }, reflK: { value: 0 } };
+export const U = { time: { value: 0 }, sunDir: { value: V3(0, 1, 0) }, sunCol: { value: col(0xffffff) }, hazeA: { value: col(0x9fb8d0) }, hazeB: { value: col(0xffe0b0) }, fogD: { value: .0011 }, fogH: { value: .012 }, wind: { value: 1 }, shade: { value: .35 }, wet: { value: 0 }, snowy: { value: 0 }, flash: { value: 0 }, night: { value: 0 }, bounce: { value: col(0) }, refl: { value: null }, reflM: { value: new THREE.Matrix4() }, reflK: { value: 0 }, drift: { value: 0 }, soft: { value: 1 }, vis: { value: 0 } };
 const NOISE = `float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float v=0.;
@@ -38,8 +38,12 @@ float a=.5;for(int i=0;i<4;i++){
 #endif
 v+=a*vn(p);p=p*2.03+vec2(3.1,1.7);a*=.5;}return v;}`;
 export { NOISE };
-export const HAZE = `vec3 haze(vec3 c,vec3 v){float d=length(v);vec3 w=transpose(mat3(viewMatrix))*(v/max(d,.001));float h0=cameraPosition.y,h1=h0+w.y*d;float k=fogH;float t=abs(h1-h0)<.01?exp(-h0*k):(exp(-min(h0,h1)*k)-exp(-max(h0,h1)*k))/(k*abs(h1-h0));float f=1.-exp(-max(0.,d-60.)*fogD*t);float s=pow(max(dot(w,sunDir),0.),5.);return mix(c,mix(hazeA,hazeB,s*.85),clamp(f,0.,1.));}`;
-export const HAZE_U = 'uniform vec3 sunDir,sunCol,hazeA,hazeB;uniform float fogD,fogH,time,wind,shade,wet,snowy,flash,night;';
+export const HAZE = `vec3 haze(vec3 c,vec3 v){float d=length(v);vec3 w=transpose(mat3(viewMatrix))*(v/max(d,.001));float h0=cameraPosition.y,h1=h0+w.y*d;float k=fogH;float t=abs(h1-h0)<.01?exp(-h0*k):(exp(-min(h0,h1)*k)-exp(-max(h0,h1)*k))/(k*abs(h1-h0));float f=1.-exp(-max(0.,d-60.)*fogD*t);
+#ifndef LITE
+if(drift>0.){vec3 hp=cameraPosition+w*min(d,520.);f*=1.+drift*.55*(fb(hp.xz*.006+vec2(time*.03,hp.y*.02))-.45)*smoothstep(80.,260.,d)*exp(-max(hp.y,0.)*.012);f=clamp(f,0.,1.);}
+#endif
+float s=pow(max(dot(w,sunDir),0.),5.);return mix(c,mix(hazeA,hazeB,s*.85),clamp(f,0.,1.));}`;
+export const HAZE_U = 'uniform vec3 sunDir,sunCol,hazeA,hazeB;uniform float fogD,fogH,time,wind,shade,wet,snowy,flash,night,drift;';
 // every surface goes through here so haze, cloud shadow, wind and snow agree with each other
 export function dress(m, o = {}) {
   const key = JSON.stringify(o, (k, v) => typeof v === 'function' ? v.toString() : v); DRESSED.push(new WeakRef(m)); if (LITE.on) coat(m);

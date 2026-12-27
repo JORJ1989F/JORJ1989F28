@@ -51,7 +51,7 @@ const SH = ['<path d="M9 9l10 10M19 9L9 19" stroke-width="2.800"/>', '<circle cx
 export function padPic(c, set = glyphs()) {
   if (set === 'keys') set = 'letters'; const m = /^b(\d+)$/.exec(c); if (!m) { const a = /^a(\d+)([+-])$/.exec(c); return `<i class="gp wide">Stick ${a ? (a[1] < 2 ? 'L' : 'R') + (a[1] % 2 ? (a[2] === '-' ? ' up' : ' down') : (a[2] === '-' ? ' left' : ' right')) : c}</i>`; } const n = +m[1];
   if (n < 4) return `<i class="gp round" style="--h:${HUE[n]}">${set === 'shapes' ? `<svg viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">${SH[n]}</svg>` : FACE[set === 'swap' ? 'swap' : 'letters'][n]}</i>`;
-  if (n > 11 && n < 16) return `<i class="gp cross"><svg viewBox="0 0 28 28"><path d="M10 3h8v7h7v8h-7v7h-8v-7H3v-8h7z" fill="#e9dcc0"/><path d="${['M10 3h8v7l-4 3-4-3z', 'M10 25h8v-7l-4-3-4 3z', 'M3 10v8h7l3-4-3-4z', 'M25 10v8h-7l-3-4 3-4z'][n - 12]}" fill="#bf261d"/></svg></i>`;
+  if (n > 11 && n < 16) return `<i class="gp cross"><svg viewBox="0 0 28 28"><path d="M10 3h8v7h7v8h-7v7h-8v-7H3v-8h7z" fill="#4a3a2c" stroke="#fff6df" stroke-width="1"/><path d="${['M10 3h8v7l-4 3-4-3z', 'M10 25h8v-7l-4-3-4 3z', 'M3 10v8h7l3-4-3-4z', 'M25 10v8h-7l-3-4 3-4z'][n - 12]}" fill="#ffcf4a"/></svg></i>`;
   const N = { shapes: ['L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3'], swap: ['L', 'R', 'ZL', 'ZR', '&minus;', '+', 'LS', 'RS'], letters: ['LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS'] }[set] || []; return `<i class="gp wide">${N[n - 4] || n + 1}</i>`;
 }
 const kbd = c => `<kbd>${keyName(c)}</kbd>`;

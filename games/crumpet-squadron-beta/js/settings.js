@@ -18,7 +18,8 @@ export const TABS = [
       B('autoRes', 'Automatic resolution', true, 'Softens the picture a little when things get busy, and sharpens it again afterwards.'),
       C('fps', 'Frame rate limit', [[0, 'None'], [30, '30'], [40, '40'], [60, '60'], [90, '90'], [120, '120']], 0, 'A lower limit keeps laptops cool and phones charged.'),
       B('showFps', 'Show frame rate', false, 'A small number in the corner.'),
-      B('full', 'Full screen', false, 'Fill the whole screen.', { need: 'full' }) ]],
+      B('full', 'Full screen', false, 'Fill the whole screen.', { need: 'full' }),
+      B('ask', 'Ask for a level at the start', true, 'Shows the rack of goggles every time the game opens.') ]],
     ['Detail', [
       C('aa', 'Smooth edges', [['off', 'Off'], ['fxaa', 'Quick'], ['ms2', 'Good'], ['ms4', 'Best']], 'ms4', 'Takes the steps out of sloping lines, such as wings and rigging.', { p: 1 }),
       C('tex', 'Surface detail', [['half', 'Small'], ['full', 'Full']], 'full', 'The size of the pictures wrapped round everything. Takes effect when the game next loads.', { p: 1, reload: 1 }),
