@@ -16,11 +16,11 @@ Produced by Jack Orville Rose Jr. Checked 26 December 2026 in Chrome on Linux wi
 | Sound, control and comfort settings | Built | All kept after a reload. Effect of each one not measured |
 | Settings kept after a reload | Verified | 76 of 76 |
 | Controller, first screen to the newspaper | Verified | Simulated controller. Pause, unplug, replug, remap and Options too |
-| Last mission and ending | Built | Won by the robot and led to the newspaper. The new last button to the credits has not been pressed |
+| Last mission and ending | Verified | Won by the robot, then the newspaper, then the credits |
 | Keyboard only, mouse only, touch only | Verified | First screen to flying and pausing |
 | Old pilots, blocked storage, failed start, do not ask again, lost graphics | Verified | Script |
 | Music | Verified | 18 tunes rendered, loudness and peaks measured, no missing notes |
-| Effects, voices, ambience, Classic sound | Built | Not measured one by one, never heard by a person |
+| Effects, voices, ambience, Classic sound | Built | Every noise called without an error and no sample missing. Loudness not measured one by one, never heard by a person |
 | Download sizes | Verified | See below |
 | Loading times | Can't test | The network here is a local one |
 | Frame rate | Can't test | No graphics card |
