@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<!-- Crumpet Squadron. Produced by Jack Orville Rose Jr -->
+<html lang="en"><head><meta charset="utf-8"><script src="../shared/gamekit.js" data-game="crumpet-squadron"></script>
+<script src="../shared/pop.js"></script><!-- speed-first --><script>/* the browser's own Math.hypot is about five times slower than this */(function(){var S=Math.sqrt,O=Math.hypot;Math.hypot=function(a,b,c){var n=arguments.length;return n===2?S(a*a+b*b):n===3?S(a*a+b*b+c*c):O.apply(Math,arguments)}})()</script><!-- /speed-first -->
+<title>Crumpet Squadron</title>
+<meta name="author" content="Produced by Jack Orville Rose Jr"><meta name="description" content="A comic flying war over a slice of strudel. Fly side-on through twelve 3D countries and 96 missions, against twelve rival aces. Everybody is a plush toy.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="css/game.css">
+<script src="../shared/leave.js"></script><script src="../shared/needs3d.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<!-- speed: made by speed/tune.mjs, do not edit by hand -->
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+<link rel="modulepreload" href="./js/data.js">
+<link rel="modulepreload" href="./js/sim.js">
+<link rel="modulepreload" href="./js/land.js">
+<link rel="modulepreload" href="./js/gfx/core.js">
+<link rel="modulepreload" href="./js/gfx/world.js">
+<link rel="modulepreload" href="./js/gfx/view.js">
+<link rel="modulepreload" href="./js/gfx/planes.js">
+<link rel="modulepreload" href="./js/gfx/planes2.js">
+<link rel="modulepreload" href="./js/gfx/props2.js">
+<link rel="modulepreload" href="./js/gfx/people.js">
+<link rel="modulepreload" href="./js/gfx/props.js">
+<link rel="modulepreload" href="./js/audio.js">
+<link rel="modulepreload" href="./js/save.js">
+<link rel="modulepreload" href="./js/gfx/kit.js">
+<link rel="modulepreload" href="./js/gfx/plants.js">
+<link rel="modulepreload" href="./js/gfx/world2.js">
+<link rel="modulepreload" href="./js/gfx/life.js">
+<link rel="modulepreload" href="./js/gfx/fx.js">
+<link rel="preload" as="style" href="./css/game.css">
+<link rel="preload" as="script" href="../shared/leave.js">
+<link rel="preload" as="script" href="../shared/needs3d.js">
+<link rel="preload" as="font" type="font/woff2" href="./fonts/shrikhand.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="./fonts/bitter-400.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="./fonts/league-gothic.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="./fonts/special-elite.woff2" crossorigin>
+<link rel="preload" as="image" href="./tex/grass_c.webp" crossorigin fetchpriority="high">
+<link rel="preload" as="image" href="./tex/dirt_c.webp" crossorigin fetchpriority="high">
+<link rel="preload" as="image" href="./tex/mossrock_c.webp" crossorigin fetchpriority="high">
+<link rel="preload" as="image" href="./tex/field_c.webp" crossorigin fetchpriority="high">
+<link rel="preload" as="image" href="./tex/grass_n.webp" crossorigin fetchpriority="high">
+<link rel="preload" as="image" href="./tex/dirt_n.webp" crossorigin fetchpriority="high">
+<link rel="preload" as="image" href="./tex/mossrock_n.webp" crossorigin fetchpriority="high">
+<link rel="preload" as="image" href="./tex/field_n.webp" crossorigin fetchpriority="high">
+<link rel="preload" as="image" href="./tex/planks_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/planks_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/mud_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/mud_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/tin_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/tin_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/wood_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/wood_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/rust_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/rust_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/brick_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/brick_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/tileroof_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/tileroof_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/plaster_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/plaster_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/stone_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/stone_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/thatch_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/thatch_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/canvas_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/canvas_n.webp" crossorigin fetchpriority="low">
+<link rel="prefetch" href="./models/sheep.bin">
+<link rel="prefetch" href="./models/chicken.bin">
+<link rel="prefetch" href="./models/cow.bin">
+<link rel="prefetch" href="./models/gull.bin">
+<link rel="preload" as="image" href="./tex/linen_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/straw_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/straw_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/steel_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/steel_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/leaves0.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/bark_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/bark_n.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/clouds.webp" crossorigin fetchpriority="low">
+<link rel="prefetch" href="./models/barnaby.bin">
+<link rel="preload" as="image" href="./tex/linen_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/slate_c.webp" crossorigin fetchpriority="low">
+<link rel="preload" as="image" href="./tex/slate_n.webp" crossorigin fetchpriority="low">
+<link rel="prefetch" href="./models/marmalade.bin">
+<link rel="prefetch" href="./models/pip.bin">
+<link rel="prefetch" href="./models/hilda.bin">
+<link rel="prefetch" href="./models/ditto.bin">
+<link rel="prefetch" href="./models/mallow.bin">
+<link rel="prefetch" href="./models/bruno.bin">
+<link rel="prefetch" href="./models/loopita.bin">
+<link rel="prefetch" href="./models/coco.bin">
+<link rel="prefetch" href="./models/dusty.bin">
+<link rel="prefetch" href="./models/frost.bin">
+<link rel="prefetch" href="./models/mabel.bin">
+<link rel="prefetch" href="./models/otto.bin">
+<link rel="prefetch" href="./models/granny.bin">
+<style>#load{transition-duration:.15s!important;transition-delay:0s!important}</style>
+<script>/* keeps downloaded files for the next visit, see speed-sw.js */if(/\.github\.io$/.test(location.hostname)&&'serviceWorker'in navigator)addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('../speed-sw.js',{scope:'./'}).then(function(){return navigator.serviceWorker.ready}).then(function(r){setTimeout(function(){r.active&&r.active.postMessage({keep:performance.getEntriesByType('resource').map(function(e){return e.name})})},4000)}).catch(function(){})},2500)})</script>
+<!-- /speed -->
+</head><body>
+<canvas id="gl" tabindex="-1" aria-label="Crumpet Squadron, the view outside"></canvas>
+<section class="scr" id="hud" hidden><div id="cream"><canvas width="1280" height="720"></canvas></div><div id="ptrs"></div><div id="pops"></div><div id="finder" hidden></div>
+ <div id="rack" class="en"></div><div id="cr" class="en"><div id="bun"><canvas width="208" height="208"></canvas></div><div class="t"><span id="hpt"></span><small id="spt"></small><div id="heat"><i></i></div></div></div><div id="sc" class="en"><span id="scn">0</span><small id="scs"></small></div>
+ <div id="todo"></div><div id="msg" role="status"></div><div id="bossb" class="en" hidden><span></span><i><u></u></i></div><div id="say" class="en"><img alt=""><div><b></b><span></span></div></div><div id="hint" class="en" hidden></div><button id="pz" class="btn" data-do="pause">Pause</button>
+ <div id="pad"><div id="stick"><i></i></div><button class="tb" id="tb">Bomb</button><button class="tb" id="tf">Fire</button></div></section>
+<section class="scr" id="title" hidden><p id="any">Press any key</p><span class="by">Produced by Jack Orville Rose Jr</span></section>
+<section class="scr" id="hub" hidden><div id="ban" class="en"><span></span><small></small></div><div id="signs"></div><button id="who" class="en" data-do="barracks"></button><div id="corner"><button class="btn lt" data-do="how">How to fly</button><button class="btn lt" data-do="options">Options</button><button class="btn lt" data-do="leave">Library</button></div></section>
+<section class="scr sheet" id="barracks" hidden></section><section class="scr" id="hq" hidden><div id="desk"><div id="board"></div><div id="ord"><div id="list"></div><div id="sheet"></div></div></div></section>
+<section class="scr" id="hangar" hidden></section><section class="scr sheet" id="options" hidden></section><section class="scr sheet" id="how" hidden></section><section class="scr sheet" id="pause" hidden></section><section class="scr sheet" id="result" hidden></section>
+<div id="old"></div><section class="scr" id="load"><h2>Crumpet Squadron</h2><div class="bar"><i></i></div><p id="tip">Putting the kettle on</p></section>
+<script type="module" src="js/main.js"></script></body></html>
