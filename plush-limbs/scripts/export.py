@@ -91,7 +91,7 @@ def sockets_of(F):
     """sockets in game space, each tied to its nearest joint"""
     out = []
     for s in F.sockets:
-        p = A(*s['pos']); d = [float(b['sdf'](p[None])[0]) if b['kind'] == 'joint' else 9 for b in F.bones]; out.append(dict(slot=s['slot'], side=s['side'], position=np.round(toG(p).astype(float), 4).tolist(), rotation=np.round(mquat(Rot(s['yaw'], s['pitch'], s['roll'])), 5).tolist(), scale=round(float(s['scale']), 4), joint=F.bones[int(np.argmin(d))]['id']))
+        p = A(*s['pos']); d = [float(np.linalg.norm((p-b['head'])*[.5, 1, 1])) if b['kind'] == 'joint' else 99 for b in F.bones]; out.append(dict(slot=s['slot'], side=s['side'], position=np.round(toG(p).astype(float), 4).tolist(), rotation=np.round(mquat(Rot(s['yaw'], s['pitch'], s['roll'])), 5).tolist(), scale=round(float(s['scale']), 4), joint=F.bones[int(np.argmin(d))]['id']))
     return out
 # ---------- fast furry preview (software renderer in fast.c)
 def shot(F, M, path, W=1200, H=900, bg='#cfe3ee', pose={}, ss_=2, side=1, hair=.55, q=90, view=None):

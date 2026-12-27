@@ -14,6 +14,7 @@ const STRANDS := preload("plush_strands.png")
 
 var skeleton: Skeleton3D
 var player: AnimationPlayer
+var _root: Node
 
 
 func _ready() -> void:
@@ -24,6 +25,7 @@ func _ready() -> void:
 func load_model(scene: PackedScene) -> void:
 	var limb := scene.instantiate()
 	add_child(limb)
+	_root = limb
 	skeleton = limb.find_children("*", "Skeleton3D", true, false)[0]
 	var players := limb.find_children("*", "AnimationPlayer", true, false)
 	player = players[0] if players.size() > 0 else null
@@ -93,3 +95,11 @@ func play(clip: String) -> void:
 	if player and player.has_animation(clip):
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		player.play(clip)
+
+
+## Facts stored in the .glb: animal, part, socket and, for bodies, the sockets for limbs.
+func info() -> Dictionary:
+	for node: Node in [_root] + _root.find_children("*", "", true, false):
+		if node.has_meta("extras") and node.get_meta("extras").has("socket"):
+			return node.get_meta("extras")
+	return {}
