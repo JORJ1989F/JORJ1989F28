@@ -11,11 +11,13 @@
 
    Whole animals:
      const list = (await (await fetch('manifest.json')).json()).animals;
-     const cat  = await kit.assemble('', list.find(a => a.name === 'House cat'));
-     scene.add(cat.group); cat.play('Wiggle'); cat.piece('Left front paw').toe('Inner toe', { curl: 40 });   */
+     const animations = await (await fetch('animations.json')).json();          // 1,184 of them
+     const cat  = await kit.assemble('', list.find(a => a.name === 'House cat'), { animations });
+     cat.animate('Walk, happy');                                                // cat.animations lists every name
+     scene.add(cat.group); cat.piece('Left front paw').toe('Inner toe', { curl: 40 });   */
 (function (root) {
   'use strict';
-  const RAD = Math.PI / 180;
+  const RAD = Math.PI / 180, TAU = Math.PI * 2, Z = [0, 0, 0, 0];
   root.PlushKit = function (THREE) {
     let strands;
     function strandMap() {
@@ -77,7 +79,7 @@
         group, bones, byName, parts, info, skeleton: skel, clips: Object.keys(clips),
         /** groups of joints that belong together: {'Inner toe': [bone, bone, claw]} */
         groups: bones.reduce((o, b) => ((o[b.userData.group] = o[b.userData.group] || []).push(b), o), {}),
-        apply(b) { const u = b.userData, p = u.p; b.quaternion.setFromAxisAngle(u.spreadV, p.spread * RAD).multiply(q.setFromAxisAngle(u.curlV, p.curl * RAD)).multiply(q2.setFromAxisAngle(u.twistV, p.twist * RAD)); b.position.copy(u.rest); if (p.x) b.position.addScaledVector(u.tailV, p.x); },
+        apply(b) { const u = b.userData, p = u.p, d = u.d || Z; b.quaternion.setFromAxisAngle(u.spreadV, (p.spread + d[1]) * RAD).multiply(q.setFromAxisAngle(u.curlV, (p.curl + d[0]) * RAD)).multiply(q2.setFromAxisAngle(u.twistV, (p.twist + d[2]) * RAD)); b.position.copy(u.rest); if (d[3]) b.position.y += d[3]; if (p.x) b.position.addScaledVector(u.tailV, p.x); },
         /** move one joint; values in degrees, x slides it along its length (-1..1) */
         joint(name, v) { const b = byName[name]; Object.assign(b.userData.p, v); limb.apply(b); return limb; },
         /** move a whole toe, finger, feather...: curl is shared by its joints */
@@ -109,6 +111,51 @@
       };
       return limb;
     }
+    /* ---- the animation library (animations.json): 148 moves x 8 moods ---- */
+    const smooth = (ks, p) => { let i = 0; while (i < ks.length - 2 && p > ks[i + 1][0]) i++; const a = ks[i], b = ks[i + 1], u = Math.max(0, Math.min(1, (p - a[0]) / Math.max(1e-6, b[0] - a[0]))); return a[1] + (b[1] - a[1]) * u * u * (3 - 2 * u); };
+    const value = (c, p, lag) => { const v = c[3]; return c[2] === 's' ? v[0] * Math.sin(TAU * (p * v[1] + v[2] - (lag || 0))) + v[3] : c[2] === 'b' ? v[0] * Math.abs(Math.sin(Math.PI * v[1] * p)) : smooth(v, p); };
+    function roles(plush) {
+      const R = { legs: [], front: [], back: [], wings: [], tailfin: [], parts: [], tail: [], spine: [], dangle: [] }, B = plush.body.byName;
+      for (const pc of plush.pieces) {
+        if (pc.slot === 'body' || pc.slot === 'head') continue; const l = pc.limb, b = l.bones, t = b[0].userData.tailV, e = { l, b, side: pc.side === 'right' ? 1 : 0, hang: Math.abs(t.y) > .6 * t.length(), z: pc.z };
+        if (pc.slot === 'tail') R.tailfin.push(e); else if (pc.slot === 'part') R.parts.push(e); else if (/wing|\bfin\b|fin$|flipper|flap|cloak|leaf|swimm|crest|ear fin/i.test(pc.name)) R.wings.push(e); else { R.legs.push(e); }
+      }
+      for (const sd of [0, 1]) R.legs.filter(e => e.side === sd).sort((a, b) => b.z - a.z).forEach((e, i) => { e.i = i; (i === 0 && R.legs.length > 2 ? R.front : R.back).push(e); });
+      R.arms = R.front.length ? R.front : R.wings.filter((e, i) => i < 2);
+      plush.body.bones.forEach(b => { if (/^b\d+$/.test(b.name)) R.spine.push(b); else if (/^tail\d/.test(b.name)) R.tail.push(b); else if (/^(tf|ab2|n\d|neck2)/.test(b.name)) R.dangle.push(b); });
+      const f = plush.piece('Face'); R.face = f ? f.byName : {}; if (f) f.bones.forEach(b => { if (/^(trunk|floppynose|swingingnose|bendysnoot|ant|feeler|longantenna|ribbonwhisker|featheryantenna|ponytail|snood)/.test(b.name)) R.dangle.push(b); });
+      const box = new THREE.Box3().setFromBufferAttribute(Object.values(plush.body.parts)[0].geometry.attributes.position); R.h = box.max.y; R.B = B; return R;
+    }
+    function evaluate(R, move, mood, p, plush) {
+      const root = { x: 0, y: 0, z: 0, p: 0, r: 0, w: 0, k: 1 }, seen = new Set(), add = (b, ax, v) => { if (!b || !v) return; const u = b.userData; if (!seen.has(b)) { u.d = [0, 0, 0, 0]; seen.add(b); } u.d[ax] += v; }, AX = { c: 0, s: 1, t: 2 }, S = mood.size, F = R.face, B = R.B;
+      const one = (c, size) => {
+        const t = c[0], a = AX[c[1]], v = c[2] === 'g' ? 0 : value(c, p) * (c[1] === 'k' || (t === 'root' && 'pw'.includes(c[1]) && c[2] === 'k') ? 1 : size);
+        switch (t) {
+          case 'root': if (c[1] === 'k') root.k = v; else root[c[1]] += v; break;
+          case 'legs': if (c[2] === 'g') { const [sw, li, cy, pat] = c[3]; for (const e of R.legs) { const ph = pat === 'gallop' ? (e.i % 2) * .45 + e.side * .1 : pat === 'together' ? (e.i % 2) * .12 : pat === 'crawl' ? e.i * .25 + e.side * .5 : ((e.i + e.side) % 2) * .5, x = TAU * (p * cy + ph), sn = Math.sin(x) * sw * size, up = Math.max(0, Math.cos(x)) * li * size; if (e.hang) { add(e.b[0], 0, -sn); add(e.b[1], 0, sn * .7 + up); } else { add(e.b[0], 1, (e.side ? 1 : -1) * sn * .8 * (e.side ? 1 : 1)); add(e.b[0], 0, -up * .55); } } } else R.legs.forEach(e => add(e.b[0], a, v * (e.hang ? 1 : .4))); break;
+          case 'arms': case 'armL': case 'armR': R.arms.forEach(e => { if (t !== 'arms' && (t === 'armR') !== !!e.side) return; add(e.b[0], a, v * (e.hang ? 1 : R.front.length ? .45 : .55)); if (e.hang && a === 0 && v < -60) add(e.b[1], 0, (v + 60) * .12); }); break;
+          case 'handL': case 'handR': R.arms.forEach(e => (t === 'handR') === !!e.side && add(e.b[1], a, v)); break;
+          case 'backs': R.back.forEach(e => add(e.b[0], a, v * (e.hang ? 1 : .4))); break;
+          case 'toes': case 'toesL': R.legs.forEach(e => (t === 'toes' || !e.side) && e.b.forEach(b => b.userData.kind === 'toe' && add(b, a, v))); break;
+          case 'wings': R.wings.forEach(e => { add(e.b[0], a, v); if (e.b[1]) add(e.b[1], a, v * .35); }); break;
+          case 'tail': R.tail.forEach((b, i) => add(b, a, v * (.45 + .3 * i) * (c[2] === 's' ? 1 : .5))); R.dangle.forEach((b, i) => add(b, a, v * .3)); R.parts.forEach(e => e.b.slice(0, 6).forEach(b => add(b, a, v * .16))); break;
+          case 'tailfin': R.tailfin.forEach(e => e.b.slice(0, 3).forEach((b, i) => add(b, a, (c[2] === 's' ? value(c, p, i * .12) * size : v) * .45))); break;
+          case 'spine': R.spine.forEach((b, i) => { if (i) add(b, a, c[2] === 's' ? value(c, p, i * .13) * size : v * .6); }); if (!R.spine.length && R.tailfin.length) { add(B.belly, a, v * .35); add(B.chest, a, -v * .5); } break;
+          case 'neck': add(B.neck, a, v * .75); add(F.head, a, v * .35); break;
+          case 'head': if (F.head) add(F.head, a, v); else add(B.neck, a, v * .6); break;
+          case 'jaw': add(F.jaw, a, Math.max(-4, v)); add(F.md1, 1, v * .5); add(F['md-1'], 1, -v * .5); break;
+          case 'tongue': add(F.ton1, a, v); add(F.ton2, a, v); break;
+          case 'lids': case 'lidL': case 'lidR': if (t !== 'lidR') add(F.lid0, a, v / S); if (t !== 'lidL') add(F.lid1, a, v / S); break;
+          case 'eyes': add(F.eye0, a, v); add(F.eye1, a, v); break;
+          case 'brows': if (c[1] === 'c') { add(F.brow0, 3, -v * .007); add(F.brow1, 3, -v * .007); } else { add(F.brow0, a, -v * 1.3); add(F.brow1, a, v * 1.3); } break;
+          case 'ears': case 'earL': case 'earR': if (t !== 'earR') { add(F.ear1a, a, v); add(F.ear1b, a, v * .6); } if (t !== 'earL') { add(F['ear-1a'], a, a ? -v : v); add(F['ear-1b'], a, (a ? -v : v) * .6); } break;
+          default: add(B[t], a, v);
+        }
+      };
+      move.ch.forEach(c => one(c, S)); (mood.add || []).forEach(c => one(c, 1)); (mood.hold || []).forEach(h => one([h[0], h[1], 'k', [[0, h[2]], [1, h[2]]]], 1)); root.y += mood.low || 0;
+      for (const l of ['lid0', 'lid1']) if (F[l] && F[l].userData.d) F[l].userData.d[0] = Math.max(-26, Math.min(66 - F[l].userData.p.curl, F[l].userData.d[0]));
+      return { root, seen };
+    }
     const cache = {}, grab = url => cache[url] || (cache[url] = fetch(url).then(r => { if (!r.ok) { delete cache[url]; throw new Error(url + ': ' + r.status); } return r.arrayBuffer(); }));
     /** Build a whole animal: its body with every limb on. entry = one animal from manifest.json, base = folder with glb/.
         Swap limbs between animals: { limbs: { front: 'lion_front', back: 'duck_back' } } */
@@ -122,13 +169,26 @@
       for (const j of await Promise.all(jobs)) { if (!j) continue;
         const { s, p, limb } = j, q = new THREE.Quaternion().fromArray(s.rotation), at = new THREE.Vector3().fromArray(s.position).sub(limb.socket.clone().multiplyScalar(s.scale).applyQuaternion(q)), bone = body.byName[s.joint], m = new THREE.Matrix4().compose(at, q, new THREE.Vector3(s.scale, s.scale, s.scale));
         m.premultiply(new THREE.Matrix4().copy(bone.matrixWorld).invert()).decompose(limb.group.position, limb.group.quaternion, limb.group.scale); bone.add(limb.group);
-        const lb = (p ? p.label : s.slot), nm = (s.side === 'center' ? '' : s.side === 'left' ? 'Left ' : 'Right ') + (s.side === 'center' ? lb : lb[0].toLowerCase() + lb.slice(1)), c = n[nm] = (n[nm] || 0) + 1; pieces.push({ name: nm + (c > 1 ? ' ' + c : ''), slot: s.slot, side: s.side, limb });
+        const lb = (p ? p.label : s.slot), nm = (s.side === 'center' ? '' : s.side === 'left' ? 'Left ' : 'Right ') + (s.side === 'center' ? lb : lb[0].toLowerCase() + lb.slice(1)), c = n[nm] = (n[nm] || 0) + 1; pieces.push({ name: nm + (c > 1 ? ' ' + c : ''), slot: s.slot, side: s.side, z: s.position[2], limb });
       }
       group.updateMatrixWorld(true);
       const all = f => pieces.forEach(p => f(p.limb)), head = body.info.sockets.find(s => s.slot === 'head');
-      return { group, body, pieces, headSocket: head, piece: name => (pieces.find(p => p.name === name) || {}).limb, play(c, o) { all(l => l.play(c, o)); return this; }, stop() { all(l => l.stop()); }, update(dt) { all(l => l.update(dt)); }, setPose(o) { all(l => l.setPose(o)); return this; },
+      let R, lib = opt.animations, cur = null, was = new Set(), inner = body.group; const rq = new THREE.Quaternion(), re = new THREE.Euler(0, 0, 0, 'YXZ'), rc = new THREE.Vector3();
+      const settle = keep => { for (const b of was) if (!keep || !keep.has(b)) { b.userData.d = null; ownerOf(b).apply(b); } }, own = new Map(), ownerOf = b => own.get(b); pieces.forEach(p => p.limb.bones.forEach(b => own.set(b, p.limb)));
+      const pose = (move, mood, p) => { R = R || roles(self); const e = evaluate(R, move, mood, p, self); settle(e.seen); was = e.seen; was.forEach(b => ownerOf(b).apply(b)); const r = e.root, h = R.h; re.set(r.p * RAD, r.w * RAD, -r.r * RAD); rq.setFromEuler(re); rc.set(0, h * .5, 0); inner.quaternion.copy(rq); inner.position.set(r.x * h, r.y * h + rc.y, r.z * h).sub(rc.applyQuaternion(rq).multiplyScalar(r.k)); inner.scale.setScalar(Math.max(.001, r.k)); };
+      const rest = () => { settle(); was = new Set(); inner.position.set(0, 0, 0); inner.quaternion.identity(); inner.scale.setScalar(1); };
+      const self = { group, body, pieces, headSocket: head,
+        /** every animation name: ['Walk', 'Walk, happy', ...] */
+        get animations() { return lib ? Object.keys(lib.moves).flatMap(m => Object.keys(lib.moods).map(d => d === 'Normal' ? m : m + ', ' + d.toLowerCase())) : []; },
+        /** play one from the library: animate('Walk') or animate('Walk, happy', { speed: 1.2, onEnd() {} }). animate(null) stops. */
+        animate(name, o) { if (!name) { cur = null; rest(); return self; } if (!lib) throw new Error('Pass { animations: <animations.json> } to assemble()'); o = o || {}; const i = name.lastIndexOf(', '), mv = i < 0 ? name : name.slice(0, i), md = (i < 0 ? 'normal' : name.slice(i + 2)), mood = lib.moods[md[0].toUpperCase() + md.slice(1)], move = lib.moves[mv]; if (!move || !mood) throw new Error('No animation called ' + name); cur = { name, move, mood, t: 0, speed: (o.speed || 1) * mood.speed, loop: o.loop === undefined ? move.loop : +o.loop, end: o.onEnd, fade: o.fade === undefined ? .18 : o.fade }; return self; },
+        get playing() { return cur ? cur.name : null; },
+        /** jump to a moment (0 to 1) of an animation and hold it */
+        poseAt(name, p) { self.animate(name); const c = cur; cur = null; pose(c.move, c.mood, p); return self; }, piece: name => (pieces.find(p => p.name === name) || {}).limb, play(c, o) { all(l => l.play(c, o)); return this; }, stop() { cur = null; rest(); all(l => l.stop()); },
+        update(dt) { all(l => l.update(dt)); if (!cur) return; cur.t += dt * cur.speed; let p = cur.t / cur.move.dur; if (p >= 1) { if (cur.loop === 1) p %= 1; else { const c = cur; if (c.loop === 2) pose(c.move, c.mood, 1); else rest(); cur = null; c.end && c.end(); return; } } pose(cur.move, cur.mood, p); }, setPose(o) { all(l => l.setPose(o)); return this; },
         blink(t) { const h = this.piece('Face'); if (!h) return; for (const n of ['lid0', 'lid1']) if (h.byName[n]) h.joint(n, { curl: t * 62 }); },
         toOBJ() { let b = 1; const o = []; all(l => { o.push(l.toOBJ(group, b)); b = l.nextVertex; }); return o.join('\n'); }, dispose() { group.removeFromParent && group.removeFromParent(); all(l => l.dispose()); } };
+      return self;
     }
     return { assemble, parse: (buf, opt) => parse(buf, opt || {}), load: (url, opt) => fetch(url).then(r => { if (!r.ok) throw new Error(url + ': ' + r.status); return r.arrayBuffer(); }).then(b => parse(b, opt || {})) };
   };
