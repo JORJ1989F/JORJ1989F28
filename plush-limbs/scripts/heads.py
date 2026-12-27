@@ -15,20 +15,31 @@ def P2(name, pts, rad, col, **k): return ('pair', name, pts, rad, col, k)
 def C1(name, pts, rad, col, **k): return ('one', name, pts, rad, col, k)
 def EL(name, c, r, col, **k): return ('ell', name, c, r, col, k)
 def eyecol(ctrs, iris, r, kind):
-    I = C(iris); K = C('#141012'); W_ = C('#fbf6ec')
+    """glass eye: dark outer ring, streaky iris that glows at the bottom, big pupil"""
+    I = C(iris); K = C('#0c090b'); W_ = C('#fdf9f0'); dark = I.mean() < .06; I2 = np.clip(I*1.0+(.0 if not dark else 0), 0, 1); glow = np.clip(I*2.1+.10, 0, 1) if not dark else C('#a8672f') if I[0] >= I[2] else C('#5a7fc0'); deep = I*.32 if not dark else C('#1c0f0a')
+    if dark and kind != 'solid': I2 = C('#5a3018')
     def f(P):
         D = np.stack([np.linalg.norm(P-c, axis=1) for c, _ in ctrs], 1); i = D.argmin(1); o = np.array([c for c, _ in ctrs])[i]; dr = np.array([d for _, d in ctrs])[i]; q = (P-o); q /= np.linalg.norm(q, axis=1, keepdims=True)+1e-9; a = np.degrees(np.arccos(np.clip((q*dr).sum(1), -1, 1)))
-        if kind == 'solid': return np.broadcast_to(I, P.shape).copy()
-        dark = I.mean() < .06; sd = np.cross(dr, A(0, 0, 1)); sd /= np.linalg.norm(sd, axis=1, keepdims=True); hx = np.degrees(np.abs((q*sd).sum(1))); hz = np.degrees(np.abs(q[:, 2]-dr[:, 2]))
-        pu = np.maximum(hx*2.6, hz*.75) if kind == 'slit' else np.maximum(hx*.75, hz*2.6) if kind == 'bar' else a; c = mix(np.broadcast_to(I, P.shape), np.broadcast_to(W_, P.shape), ss(58, 63, a)) if not dark else mix(np.broadcast_to(I, P.shape), np.broadcast_to(W_, P.shape), ss(74, 78, a)); return mix(c, np.broadcast_to(K, P.shape), ss(33, 29, pu))
+        sd = np.cross(dr, A(0, 0, 1)); sd /= np.linalg.norm(sd, axis=1, keepdims=True); u_ = np.cross(sd, dr); x, z = (q*sd).sum(1), (q*u_).sum(1); an = np.arctan2(z, x)
+        if kind == 'solid':
+            low = ss(.05, .75, -z)*ss(95, 40, a); return mix(np.broadcast_to(I, P.shape), np.broadcast_to(np.clip(I*2.6+.10, 0, 1), P.shape), low*.75)
+        hx, hz = np.degrees(np.abs(x)), np.degrees(np.abs(z)); big = 36 if not dark else 40; R_ = 60 if not dark else 66
+        pu = np.maximum(hx*2.5, hz*.8) if kind == 'slit' else np.maximum(hx*.8, hz*2.5) if kind == 'bar' else a*33/big
+        streak = .5+.5*np.sin(an*23+3*np.sin(an*7)); t = np.clip((a-big*.8)/(R_-big*.8), 0, 1); c = mix(np.broadcast_to(I2, P.shape), np.broadcast_to(glow, P.shape), np.clip(.25*streak+.85*ss(-.1, .85, -z), 0, 1)*(1-.35*t)); c = mix(c, np.broadcast_to(deep, P.shape), ss(R_-13, R_-3, a)); c = mix(c, np.broadcast_to(W_, P.shape), ss(R_, R_+4, a)); return mix(c, np.broadcast_to(K, P.shape), ss(34, 29.5, pu))
     return f
+MOOD = {}
+def moods(kind, names): [MOOD.__setitem__(n.strip(), kind) for n in names.split(',')]
+moods('cross', "Chihuahua,Honey badger,Wolverine,Canada goose,Tasmanian devil,Tiger,Bald eagle,Harpy eagle,Peregrine falcon,Secretary bird,Snowy owl,Rockhopper penguin,Emu,Cassowary,Kea,Alligator,Snapping turtle,Horned lizard,Piranha,Great white shark,Betta fish,Carnotaurus,Velociraptor,Tyrannosaurus rex,Terror bird,Swan,Rhinoceros,Warthog,Bullfrog,Gorilla,Ankylosaurus,Bison,Rooster,Shoebill,Komodo dragon")
+moods('worried', "Hedgehog,Puffin,Blobfish,Star-nosed mole,Opossum,Pangolin,Goblin shark,Slow loris,White-tailed deer,Basilisk lizard,Horse,Potoo,Crocodile,Dodo,Mouse,Vampire bat,Aye-aye,Gazelle,Coyote,Thylacine,Therizinosaurus,Prairie dog,Goldfish,Great auk")
+moods('flat', "House cat,Sphynx cat,Capybara,Donkey,Three-toed sloth,Koala,Grizzly bear,Llama,Camel,Giant tortoise,Cane toad,Octopus,Pelican,Seagull,Barn owl,Raven,Greenland shark,Giant ground sloth,Cow,Wombat")
+moods('raised', "Meerkat,Red fox,Ferret,Weasel,Raccoon,Burrowing owl,Chimpanzee,Mandrill,Toucan,Peacock,Giraffe,Ostrich,Goat,Rat,Orangutan,Fennec fox,Lyrebird,Parasaurolophus,Oviraptor")
 def mirror(p): return (-p[0], p[1], p[2])
 def base_colors(F):
     """fur color at the top and underside of the neck"""
     b = next((x for x in reversed(F.bones) if x['id'].startswith('neck') or x['id'] in ('n2',)), None) or [x for x in F.bones if x['kind'] == 'joint'][-1]; g = np.random.default_rng(2); p = F.parts[0]; o = b['head'] if b['id'] != 'n2' else b['tail']; r = b['r']; d = g.normal(size=(500, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); Q_ = (o+d*r).astype(np.float32); c = p.color(Q_); up, dn = c[d[:, 2] > .2], c[(d[:, 2] < -.6)]; fr = c[(d[:, 1] > .6) & (np.abs(d[:, 2]) < .5)]; return np.median(up, 0), np.median(dn, 0), np.median(fr, 0), r, o, b
 def head(name):
     k = Hs[name]; F = Foot('head'); F.sockets = []; B_ = body(name); up, dn, fr_, nr_, no, nb = base_colors(B_); toH = lambda c: '#%02x%02x%02x' % tuple(int(255*x+.5) for x in np.where(c <= .0031308, c*12.92, 1.055*np.maximum(c, 1e-9)**(1/2.4)-.055))
-    c = k.get('c') or toH(up); m = k.get('m') or (toH(dn) if np.abs(up-dn).sum() > .05 else None); sx, sy, sz = k['sk'] if 'sk' in k else (1, 1, .95); pile = k.get('pile', B_.parts[0].pile*1.0); curl = B_.parts[0].curl; faceonly = k.get('face')
+    c = k.get('c') or toH(up); m = k.get('m') or (toH(dn) if np.abs(up-dn).sum() > .05 else None); sx, sy, sz = k['sk'] if 'sk' in k else (1, 1, .95); pile = k.get('pile', min(B_.parts[0].pile, .075)); curl = B_.parts[0].curl; faceonly = k.get('face')
     skull = ell((0, 0, 0), (sx, sy, sz)); parts = [skull]; F.bone('head', 'Head', None, (0, 0, 0), (0, sy*.7, 0), .8, 'joint', skull)
     mz = k.get('mz'); lo = None
     if mz:
@@ -40,7 +51,9 @@ def head(name):
         if e[0] == 'ell' and e[5].get('fur') == 2: parts.append(ell(mirror(e[2]), e[3]))
     fur = U(*parts, k=k.get('k', .22))
     # eyes
-    er, ex, eu, iris, lid = k['eye'][:5]; kind = k['eye'][5] if len(k['eye']) > 5 else 'round'; E = []; noeye = er <= 0
+    er, ex, eu, iris, lid = k['eye'][:5]; kind = k['eye'][5] if len(k['eye']) > 5 else 'round'; E = []; noeye = er <= 0; fam = k['fam']; soft = fam in ('cat', 'dog', 'bear', 'must', 'rod', 'ung', 'ape', 'bird', 'dino', 'liz', 'snake', 'frog', 'blob', 'whale', 'shark', 'fish')
+    if soft and not noeye and not k.get('stalk') and kind != 'solid':
+        ex = max(ex, .34) if not k.get('side') else ex; lim = ex/np.sqrt(1+ex*ex+eu*eu)*.9 if not k.get('side') else 9; er = min(er*(1.55 if er < .2 else 1.3 if er < .28 else 1.08), max(lim, er)); lid = lid if lid >= .4 else lid*.35
     if k.get('stalk'):
         L_, sp = k['stalk']; st = []
         for s in (1, -1): a, b_ = A(s*sp, .25, sz*.5), A(s*(sp+.12), .35, sz*.5+L_); q = cone(a, b_, .12, .10); g = ('Left' if s > 0 else 'Right')+' eye stalk'; F.bone('st'+str(s), g, 'head', a, b_, .12, 'toe', q, g); st.append(q); E.append((b_+A(0, .06, er*.5), A(0, 1, .1), 'st'+str(s)))
@@ -52,11 +65,20 @@ def head(name):
         if k.get('pop'): fur = U(fur, *[ell(p-A(0, .04, .02), (er*1.12,)*3) for p, _, _ in E], k=.12); fur = sub(fur, U(*[ell(p+d*er*.75, (er*.92,)*3) for p, d, _ in E], k=.001), .04)
         eb, S_, H_, L2, lb = [], [], [], [], []
         for i, (p, d, par) in enumerate(E):
-            g = ('Left' if i == 0 else 'Right')+' eye'; q = ell(p, (er,)*3); F.bone(f'eye{i}', g, par, p, p+d*er, er, 'claw', q, g); S_.append(q); eb.append(f'eye{i}'); hl = d+A(.28, 0, .42); hl /= np.linalg.norm(hl); H_ += [ell(p+hl*er*.89, (er*.22,)*3), ell(p+(d+A(-.3, 0, -.25))/np.linalg.norm(d+A(-.3, 0, -.25))*er*.95, (er*.1,)*3)]
-            n = A(0, -.62+lid*1.7, .8); n /= np.linalg.norm(n); sdv = np.cross(d, A(0, 0, 1)); fwd = A(d[0], d[1], 0)/np.hypot(d[0], d[1]); nn = fwd*n[1]+A(0, 0, n[2]); o1 = ell(p, (er*1.13,)*3); lidf = inter(o1, lambda P, p=p, nn=nn: -((P-p)@nn.astype(np.float32)), .02)
+            g = ('Left' if i == 0 else 'Right')+' eye'; q = ell(p, (er,)*3); F.bone(f'eye{i}', g, par, p, p+d*er, er, 'claw', q, g); S_.append(q); eb.append(f'eye{i}'); hl = d+A(.28, 0, .42); hl /= np.linalg.norm(hl); H_ += [ell(p+hl*er*.86, (er*.27,)*3), ell(p+(d+A(-.34, 0, -.30))/np.linalg.norm(d+A(-.34, 0, -.30))*er*.92, (er*.14,)*3)]
+            n = A(0, -.62+lid*1.7, .8); n /= np.linalg.norm(n); sdv = np.cross(d, A(0, 0, 1)); fwd = A(d[0], d[1], 0)/np.hypot(d[0], d[1]); nn = fwd*n[1]+A(0, 0, n[2]); o1 = ell(p, (er*1.17,)*3); lidf = inter(o1, lambda P, p=p, nn=nn: -((P-p)@nn.astype(np.float32)), .02)
             if not k.get('nolid') and kind != 'solid': g2 = ('Left' if i == 0 else 'Right')+' eyelid'; F.bone(f'lid{i}', g2, par, p, p+fwd*er*1.1, er*.8, 'toe', lidf, g2); L2.append(lidf); lb.append(f'lid{i}')
-        F.add(Part(U(*S_, k=.001), eyecol([(p, d) for p, d, _ in E], iris, er, kind), 0, 'Eyes', res=er/9), eb); F.add(Part(U(*H_, k=.001), '#ffffff', 0, 'Eye shine', res=er*.045), eb)
+        rimc = '#1a1214'
+        F.add(Part(U(*[ell(p-d*er*.13, (er*1.09,)*3) for p, d, _ in E], k=.001), rimc, 0, 'Eye rims', res=er/7), eb)
+        F.add(Part(U(*S_, k=.001), eyecol([(p, d) for p, d, _ in E], iris, er, kind), 0, 'Eyes', res=er/16), eb); F.add(Part(U(*H_, k=.001), '#ffffff', 0, 'Eye shine', res=er*.045), eb)
         if L2: F.add(Part(U(*L2, k=.001), k.get('lidc') or c, .012, 'Eyelids', res=er/9), lb)
+        if fam in ('cat', 'dog', 'bear', 'must', 'rod', 'ung', 'ape', 'dino', 'bird', 'frog', 'liz') and not k.get('stalk') and not k.get('nobrow') and not k.get('side'):
+            md = MOOD.get(name, 'happy'); Bq, bi = [], []; cb = C(c); bc_ = cb*.38 if cb.mean() > .10 else cb*2.2+.06; tl_ = {'happy': (.0, .10, .08), 'cross': (-.22, .20, -.03), 'worried': (.24, -.10, .10), 'flat': (0, 0, 0), 'raised': (.05, .12, .10)}[md]
+            for i, (p, d, _) in enumerate(E):
+                s = 1 if i == 0 else -1; up_ = er*(1.42+tl_[2]) + (er*.35 if (md == 'raised' and i == 0) else 0); pts = []
+                for u in (-.75, 0, .75): q0 = p+A(s*u*er, 0, up_+er*(tl_[0]*-u*1.6+tl_[1]*(1-abs(u))*1.0)); pts.append(outward(fur, (q0[0]*.2, -.1, q0[2]*.2), q0-A(q0[0]*.2, -.1, q0[2]*.2))[0]+A(0, er*.04, 0))
+                g = ('Left' if s > 0 else 'Right')+' eyebrow'; q = chain(pts, [er*.13, er*.20, er*.11], k=.02); F.bone(f'brow{i}', g, 'head', pts[1]-A(0, er*.3, 0), pts[1]+A(0, er*.2, 0), er*.3, 'toe', q, g); Bq.append(q); bi.append(f'brow{i}')
+            F.add(Part(U(*Bq, k=.001), (lambda P, v=np.clip(bc_, 0, 1).astype(np.float32): np.broadcast_to(v, P.shape).copy()), .045, 'Eyebrows', res=.022, groom=.3), bi)
     # color of the face
     C0, Cm = C(c), C(m) if m else None; pats = k.get('pat', []); pats = [pats] if pats and isinstance(pats[0], str) else pats
     def col(P):
@@ -78,6 +100,8 @@ def head(name):
             elif q[0] == 'pa': t = ss(q[3], q[3]+.03, fbm(P, q[2], 8))
             elif q[0] == 'side': t = ss(q[2]-.04, q[2]+.04, np.abs(P[:, 0]))
             o = mix(o, z, t)
+        if fam in ('cat', 'dog', 'bear', 'must', 'rod', 'ung', 'ape', 'bird', 'frog', 'blob', 'fish') and C0.mean() > .12 and E and k.get('blush', 1):
+            t = np.max([ss(.34, .05, np.linalg.norm((P-(p*A(1.38, 1, 1)+A(0, -.02, -er*1.45-.05)))*[1, .7, 1.25], axis=1)) for p, _, _ in E], 0); o = mix(o, np.broadcast_to(C('#f0707c'), P.shape), t*.42)
         return o
     if not faceonly: F.add(Part(fur, col, pile, 'Face', curl=curl, rough=.24, groom=.4)); face = F.parts[-1]
     # mouth
@@ -94,7 +118,13 @@ def head(name):
             F.bone('ton1', 'Tongue, base', 'jaw', a, a+A(0, L_*.5, 0), .1, 'toe', q[0], 'Tongue'); F.bone('ton2', 'Tongue, tip', 'ton1', a+A(0, L_*.5, 0), a+A(0, L_, -.2), .08, 'toe', U(*q[1:], k=.01), 'Tongue'); F.add(Part(U(*q, k=.03), k['tongue'], .012, 'Tongue', res=.016), ['ton1', 'ton2'])
     elif k.get('smile'):   # stitched smile on faces without a muzzle
         w, zz = k['smile']; pts = [front_(x, zz+.35*x*x/max(w, .1)) for x in np.linspace(-w, w, 9)]; F.add(Part(chain([p+A(0, .015, 0) for p in pts], [.035]*9, k=.01), '#2a1f20', 0, 'Smile', res=.014), ['head'])
-    if k.get('nose') and mz: w, nc = k['nose']; ln, mw, mh, dr = mz; p = outward(fur, (0, .3, dr+mh*.42), (0, 1, .12))[0]; p = p+A(0, w*.3+min(pile, .1)*.6, 0); nz = U(ell(p, (w, w*.62, w*.66)), ell(p-A(0, .0, w*.45), (w*.5, w*.45, w*.45)), k=.05); F.bone('nose', 'Nose', 'head', p-A(0, .1, 0), p+A(0, .15, 0), w, 'toe', nz, 'Nose'); F.add(Part(nz, nc, 0, 'Nose', res=.02), ['nose'])
+    if mz and k.get('mouth', 1) and fam in ('cat', 'dog', 'bear', 'must', 'rod', 'ape', 'ung'):
+        ln, mw, mh, dr = mz; zz = dr-mh*.32; o0 = A(0, sy*.45, dr); W_ = min(mw*(.78 if fam in ('cat', 'must', 'rod', 'bear', 'dog') else .95), .5); on = lambda x, z: outward(fur, o0, (x, 1.0+ln*.3-abs(x)*.55, z-dr))[0]+A(x*.25, 1, 0)*(min(pile, .2)*.62); L_ = []
+        for s in (1, -1): L_.append(chain([on(s*W_*t, zz+.015-.09*np.sin(np.pi*min(t*1.25, 1))+.17*max(0, t-.55)**1.4*2.2) for t in np.linspace(0, 1, 9)], [max(.017, min(.028, .064*mw))]*8+[max(.022, min(.036, .08*mw))], k=.01))
+        if k.get('nose'): L_.append(chain([on(0, z) for z in np.linspace(zz+.015, dr+mh*.30, 4)], [max(.014, min(.022, .05*mw))]*4, k=.01))
+        F.bone('smile', 'Smile', 'head', on(0, zz)-A(0, .1, 0), on(0, zz)+A(0, .1, 0), W_*.6, 'toe'); F.add(Part(U(*L_, k=.01), '#1c1214' if C0.mean() > .03 else '#b09a90', 0, 'Smile', res=.015), ['smile'])
+        if k.get('wh'): F.add(Part(U(*[ell(on(s*mw*x, dr+z), (.024,)*3) for s in (1, -1) for x, z in ((.55, .06), (.72, -.02), (.52, -.08))], k=.001), '#2a1c1c', 0, 'Whisker dots', res=.012), ['head'])
+    if k.get('nose') and mz: w, nc = k['nose']; w = w*1.18; ln, mw, mh, dr = mz; p = outward(fur, (0, sy*.6+ln*.72, dr*1.05+mh*.12), (0, 1, .42))[0] if ln > .28 else outward(fur, (0, .3, dr+mh*.42), (0, 1, .12))[0]; p = p+A(0, w*.34+min(pile, .2)*.7, 0); nz = U(ell(p, (w, w*.62, w*.66)), ell(p-A(0, .0, w*.45), (w*.5, w*.45, w*.45)), k=.05); F.bone('nose', 'Nose', 'head', p-A(0, .1, 0), p+A(0, .15, 0), w, 'toe', nz, 'Nose'); F.add(Part(nz, nc, 0, 'Nose', res=.018), ['nose']); F.add(Part(ell(p+A(w*.28, w*.42, w*.40), (w*.26, w*.14, w*.12)), '#ffffff' if C(nc).mean() < .2 else '#fff0ee', 0, 'Nose shine', res=.012), ['nose'])
     if k.get('nostril') and mz: ln, mw, mh, dr = mz; F.add(Part(U(*[ell(outward(fur, (0, .3, dr+mh*.3), (s*mw*.42/(1+ln), 1, .1))[0], (.055, .05, .075 if k['fam'] != 'liz' else .045)) for s in (1, -1)], k=.001), k.get('nosc', '#2a1f20'), 0, 'Nostrils', res=.014), ['head'])
     if k.get('wh') and mz: ln, mw, mh, dr = mz; W2 = [cone((s*mw*.62, sy*.85+ln, dr-.05+.06*j), (s*(mw+.75), sy*.75+ln, dr-.1+.2*j), .014, .006) for s in (1, -1) for j in (-1, 0, 1)]; F.add(Part(U(*W2, k=.001), k.get('whc', '#fbf6ec'), 0, 'Whiskers', res=.014), ['head'])
     if k.get('beak'):
@@ -144,7 +174,7 @@ def head(name):
             for t in o.get('tines', []): tp = [A(x*s, y, z) for x, y, z in t[0]]; Q_.append(chain(tp, t[1], k=.02))
         F.add(Part(U(*Q_, k=o.get('k', .04)), cc, o.get('pile', 0), nm, res=o.get('res', .026)), ids)
     lb_n = 1.25 if k['fam'] == 'bird' and nr_ < .27 else 1.
-    F.hs = lb_n*k.get('s', 1.)*dict(cat=1.5, dog=1.45, bear=1.4, must=1.38, rod=1.42, ung=1.36, ape=1.6, bird=1.42, liz=1.22, frog=1.2, fish=1.12, shark=1.1, whale=1.1, snake=1.3, bug=1.95, spid=1.0, crab=1.2, dino=1.4, blob=1.3)[k['fam']]*nr_; F.off = k.get('off', (0, 0)); F.at = no; F.nb = nb; F.body = B_; return F
+    F.hs = lb_n*k.get('s', 1.)*dict(cat=1.58, dog=1.54, bear=1.5, must=1.46, rod=1.5, ung=1.45, ape=1.7, bird=1.5, liz=1.22, frog=1.2, fish=1.12, shark=1.1, whale=1.1, snake=1.3, bug=1.95, spid=1.0, crab=1.2, dino=1.4, blob=1.3)[k['fam']]*nr_; F.off = k.get('off', (0, 0)); F.at = no; F.nb = nb; F.body = B_; return F
 slug_ = lambda s: ''.join(ch for ch in s.lower() if ch.isalnum())
 def place(name, F):
     """where the head goes on the body: position, scale"""
@@ -160,7 +190,7 @@ def far(f, c, d):
     c, d = A(*c), A(*d); d = d/np.linalg.norm(d); t = np.linspace(0, 2.4, 480)[:, None]; v = f(c+t*d); ix = np.where(v < 0)[0]; i = int(ix[-1]) if len(ix) else 0; return c+t[i]*d, d
 def facebuild(name):
     """eyes and a smile placed straight on the body (animals with no separate head)"""
-    k = Hs[name]; F = Foot('head'); F.sockets = []; B_ = body(name); T = None; r = k['eye']; add = {}
+    k = Hs[name]; F = Foot('head'); F.sockets = []; B_ = body(name); T = None; r = k['eye']*1.3; k = {**k, 'lid': k['lid'] if k['lid'] >= .4 else k['lid']*.4}; add = {}
     if name in ('Giant clam', 'Oyster', 'Scallop', 'Garden snail', 'Banana slug'):
         s = next(x for x in B_.sockets if x['slot'] == 'part'); G = R[name]['part'][1](); o = A(0, 0, 0)-G.bones[0]['head']*s['scale']+A(*s['pos']); sc = s['scale']; pick = next((p for p in G.parts if p.name in ('Upper shell', 'Body')), G.parts[0]); f0 = pick.sdf; f = lambda P: f0((P-o)/sc)*sc
         if 'shell' in pick.name: k = {**k, 'z': float(o[2]+.98*sc)}
@@ -179,8 +209,8 @@ def facebuild(name):
     if r > 0 and name not in ('Garden snail', 'Banana slug'):
         eb, lb, S_, H_, L2 = [], [], [], [], []
         for i, (p, d) in enumerate(E):
-            g = ('Left' if i == 0 else 'Right')+' eye'; q = ell(p, (r,)*3); F.bone(f'eye{i}', g, 'head', p, p+d*r, r, 'claw', q, g); S_.append(q); eb.append(f'eye{i}'); hl = d+A(.28, 0, .42); hl /= np.linalg.norm(hl); H_.append(ell(p+hl*r*.89, (r*.22,)*3)); fw = A(d[0], d[1], 0)/np.hypot(d[0], d[1]); n = A(0, -.62+k['lid']*1.7, .8); nn = fw*n[1]+A(0, 0, n[2]); nn = nn/np.linalg.norm(nn); L_ = inter(ell(p, (r*1.13,)*3), lambda P, p=p, nn=nn: -((P-p)@nn.astype(np.float32)), .02); g2 = g+'lid'; F.bone(f'lid{i}', g2, 'head', p, p+fw*r*1.1, r*.8, 'toe', L_, g2); L2.append(L_); lb.append(f'lid{i}')
-        c = tuple(float(x) for x in np.median(B_.parts[0].color(np.array([E[0][0]+A(0, .02*i, .1) for i in range(5)], np.float32)), 0)); cc = np.array(c, np.float32); F.add(Part(U(*S_, k=.001), eyecol(E, k['iris'], r, k['kind']), 0, 'Eyes', res=r/9), eb); F.add(Part(U(*H_, k=.001), '#ffffff', 0, 'Eye shine', res=r*.05), eb); F.add(Part(U(*L2, k=.001), lambda P: np.broadcast_to(cc, P.shape).copy(), .012, 'Eyelids', res=r/9), lb)
+            g = ('Left' if i == 0 else 'Right')+' eye'; q = ell(p, (r,)*3); F.bone(f'eye{i}', g, 'head', p, p+d*r, r, 'claw', q, g); S_.append(q); eb.append(f'eye{i}'); hl = d+A(.28, 0, .42); hl /= np.linalg.norm(hl); H_.append(ell(p+hl*r*.86, (r*.27,)*3)); fw = A(d[0], d[1], 0)/np.hypot(d[0], d[1]); n = A(0, -.62+k['lid']*1.7, .8); nn = fw*n[1]+A(0, 0, n[2]); nn = nn/np.linalg.norm(nn); L_ = inter(ell(p, (r*1.17,)*3), lambda P, p=p, nn=nn: -((P-p)@nn.astype(np.float32)), .02); g2 = g+'lid'; F.bone(f'lid{i}', g2, 'head', p, p+fw*r*1.1, r*.8, 'toe', L_, g2); L2.append(L_); lb.append(f'lid{i}')
+        c = tuple(float(x) for x in np.median(B_.parts[0].color(np.array([E[0][0]+A(0, .02*i, .1) for i in range(5)], np.float32)), 0)); cc = np.array(c, np.float32); F.add(Part(U(*[ell(p-d*r*.13, (r*1.09,)*3) for p, d in E], k=.001), '#1a1214', 0, 'Eye rims', res=r/7), eb); F.add(Part(U(*S_, k=.001), eyecol(E, k['iris'], r, k['kind']), 0, 'Eyes', res=r/16), eb); F.add(Part(U(*H_, k=.001), '#ffffff', 0, 'Eye shine', res=r*.05), eb); F.add(Part(U(*L2, k=.001), lambda P: np.broadcast_to(cc, P.shape).copy(), .012, 'Eyelids', res=r/9), lb)
     if k['smile']:
         w = k['smile']; pts = []
         for x in np.linspace(-w, w, 9):

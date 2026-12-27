@@ -16,7 +16,7 @@ def bake(F, detail=1.):
     for p in F.parts:
         if not hasattr(p, 'vol'): p.build()
         big = p.pile > .02; col = p.col; pat = big and (col.std(0).max() > .035)
-        want = int((p.area.sum()*(1150 if pat else 520) if big else p.area.sum()*(650 if p.pile > 0 else 2200))*detail); want = int(np.clip(want, 260, 9500 if pat else 5200))
+        want = int((p.area.sum()*(1150 if pat else 520) if big else p.area.sum()*(650 if p.pile > 0 else 2200))*detail); want = int(np.clip(want, 260, 9500 if pat else 5200)); want = 7000 if p.name == 'Eyes' else want
         v, f = p.v, p.f
         if len(f) > want: v, f = fs.simplify(v.astype(np.float32), f.astype(np.int32), target_count=want, agg=4)
         v = np.asarray(v, np.float32); f = np.asarray(f, np.int64); d = p.at(v); n = grad(p, v); v = v-n*np.clip(d, -.02, .02)[:, None]*.8
@@ -114,7 +114,7 @@ def shot(F, M, path, W=1200, H=900, bg='#cfe3ee', pose={}, ss_=2, side=1, hair=.
         for t in (gp[:len(geo[0][0])][m['f']][..., :2]/8*16).astype(np.int32): cv2.fillConvexPoly(sh, t, 255, cv2.LINE_AA, 4)
     sh = cv2.GaussianBlur(sh, (0, 0), w/8*.022).astype(np.float32)/255; bgc = hexc(bg); yy = np.linspace(1.12, .86, h)[:, None, None]; img[:] = bgc*yy; img *= (1-.42*cv2.resize(sh, (w, h), interpolation=cv2.INTER_LINEAR))[..., None]
     for v, n, m in geo:
-        p = proj(v); fur = m['pile'] > .02; c = (m['c']*light(n)[:, None]*(.62 if fur else 1)).astype(np.float32); spec = 0 if m['pile'] > 0 else .35; hv = key+d; hv /= np.linalg.norm(hv); c = (c+spec*np.clip(n@hv, 0, 1)[:, None]**30).astype(np.float32); fi = m['f'].astype(np.int32); LIB.tris(pt(p), pt(c), pt(np.ascontiguousarray(fi)), len(fi), pt(img), pt(zb), w, h)
+        p = proj(v); fur = m['pile'] > .02; c = (m['c']*light(n)[:, None]*(.62 if fur else 1)).astype(np.float32); spec = 0 if m['pile'] > 0 else .5 if m['name'] in ('Eyes', 'Nose') else .3; hv = key+d; hv /= np.linalg.norm(hv); c = (c+spec*np.clip(n@hv, 0, 1)[:, None]**30).astype(np.float32); fi = m['f'].astype(np.int32); LIB.tris(pt(p), pt(c), pt(np.ascontiguousarray(fi)), len(fi), pt(img), pt(zb), w, h)
     for part in F.parts:
         fb = fibers(part, [o for o in F.parts if o is not part], rng, hair*(.5 if part.pile < .02 else 1))
         if fb is None: continue

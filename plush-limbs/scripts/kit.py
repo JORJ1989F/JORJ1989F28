@@ -118,7 +118,7 @@ class Part:
         else: s.color = color
         s.res = res or (.024 if pile > .04 else .017)
     def build(s):
-        lo, hi = s.sdf.box[0]-.32, s.sdf.box[1]+.32
+        mg = .32 if s.pile > .02 and s.res > .02 else .07; lo, hi = s.sdf.box[0]-mg, s.sdf.box[1]+mg
         n = np.ceil((hi-lo)/s.res).astype(int)+1
         ax = [lo[i]+np.arange(n[i], dtype=np.float32)*s.res for i in range(3)]
         G = np.stack(np.meshgrid(*ax, indexing='ij'), -1).astype(np.float32)
