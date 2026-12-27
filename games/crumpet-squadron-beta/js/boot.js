@@ -1,5 +1,5 @@
 // Crumpet Squadron Beta. Produced by Jack Orville Rose Jr. The first thing on screen: which level of detail. Nothing large is fetched until it is answered.
-import { D, load, save, preset, blocked } from './save.js'; import { LEVELS } from './settings.js'; import { SIZES } from './sizes.js'; import * as I from './input.js';
+import { D, load, save, preset, blocked } from './save.js'; import { LEVELS } from './settings.js'; import { SIZES, TITLE } from './sizes.js'; import * as I from './input.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]; load(); const O = D.opt, Q = new URLSearchParams(location.search), TEST = Q.has('test');
 export const START = 'crumpet-squadron-beta-start'; const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } } };
 const gpu = (() => { try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g) return { ok: 0 }; const e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)), t = g.getParameter(g.MAX_TEXTURE_SIZE), f = !!g.getExtension('EXT_color_buffer_float') || !!g.getExtension('EXT_color_buffer_half_float'), x = g.getExtension('WEBGL_lose_context'); x && x.loseContext(); return { ok: 1, n, t, f }; } catch (e) { return { ok: 0 }; } })();
@@ -26,7 +26,7 @@ async function go(l) {
   if (gone) return; gone = true; cancelAnimationFrame(raf); removeEventListener('keydown', onkey);
   try { const A = window.AudioContext || window.webkitAudioContext; if (A && !TEST) { CSQ.ctx = new A({ latencyHint: 'interactive' }); CSQ.ctx.resume(); } } catch (e) { }
   const real = l === 'auto' ? rec : l; if (l !== 'custom') { preset(real); O.level = l; } CSQ.level = real; D.seen.asked = 1; if (never.dataset.n === '1') O.ask = false; save(); ls.set(START, 'going'); $('#choose').hidden = true; $('#load').hidden = false; $('#load').classList.remove('off'); const bk = $('#lback'); bk.hidden = false; bk.onclick = () => { ls.set(START, null); location.reload(); };
-  wait.want = (SIZES[l === 'custom' ? (O.tex === 'half' ? 'quick' : 'high') : real] || 6) * 1e6 * .8; try { new PerformanceObserver(L => { for (const e of L.getEntries()) wait.bytes += e.encodedBodySize || 0; show(); }).observe({ type: 'resource', buffered: true }); } catch (e) { wait.bytes = wait.want; }
+  wait.want = (TITLE[l === 'custom' ? (O.tex === 'half' ? 'quick' : 'high') : real] || 6) * 1e6 * .95; try { new PerformanceObserver(L => { for (const e of L.getEntries()) wait.bytes += e.encodedBodySize || 0; show(); }).observe({ type: 'resource', buffered: true }); } catch (e) { wait.bytes = wait.want; }
   try { await import('./main.js'); } catch (e) { console.error(e); $('#tip').textContent = 'Part of the game did not arrive. Check the connection and try again.'; $('#pct').textContent = ''; }
 }
 if (window.GameKit && window.Pop) { /* both optional */ }

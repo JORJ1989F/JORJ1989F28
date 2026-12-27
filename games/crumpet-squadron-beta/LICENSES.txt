@@ -1,10 +1,12 @@
-CRUMPET SQUADRON
+CRUMPET SQUADRON BETA
 Produced by Jack Orville Rose Jr.
 
 The pilots, rivals, planes, places, missions, words, tunes and sounds were made
 for this game. The toys are sculpted in code (tools/sculpt.py, tools/sdf.c), the
-planes, buildings and machines are built in code (js/gfx/), and every tune and
-noise is played live by js/audio.js. No recordings are used.
+planes, buildings and machines are built in code (js/gfx/). The tunes are written
+in js/tunes.js and played live by js/audio.js on recorded instruments (see THE
+BAND below). The noises are made in code by tools/noise.py. The Classic setting
+plays version 1.0's own tunes and noises, which use no recordings.
 
 It follows the way comic biplane games of the 1990s were played. It contains no
 art, sound, music, text, characters or code from any of them.
@@ -40,3 +42,18 @@ https://github.com/dgreenheck/ez-tree. The rest were made for this library.
 
 CLOUDS AND SMOKE (tex/clouds.webp, tex/smoke.webp)
 Made for this game by tools/puffs.c.
+
+
+THE BAND (audio/band.bin)
+VSCO 2 Community Edition by Versilian Studios LLC, CC0 1.0 Universal.
+https://github.com/sgossner/VSCO-2-CE. Single notes, trimmed, tuned and packed by
+tools/band.py.
+
+
+NOISES (audio/noise.bin)
+Made in code for this game by tools/noise.py. No recordings.
+
+
+LANDMARKS, AIRFIELDS, LOGO, MENU ART (js/gfx/marks.js, js/gfx/logo.js, ui/)
+Made for this game. The wood, paper and cork behind the menus are cut from the
+CC0 surfaces listed above.
